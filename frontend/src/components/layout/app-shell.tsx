@@ -1,0 +1,464 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ChevronDown,
+  ClipboardCheck,
+  FileBarChart,
+  Info,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Menu,
+  Package,
+  Search,
+  Settings,
+  ShoppingCart,
+  Sparkles,
+  Truck,
+  Users,
+  Warehouse,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+import { Brand } from "./brand";
+
+const NAV = [
+  { href: "/dashboard", label: "Command Center", icon: LayoutDashboard, keywords: "dashboard beranda ringkasan" },
+  { href: "/inventory", label: "Inventory", icon: Package, keywords: "stok produk gudang sku" },
+  { href: "/suppliers", label: "Suppliers", icon: Users, keywords: "pemasok vendor" },
+  { href: "/procurement", label: "Procurement", icon: Warehouse, keywords: "pengadaan po pembelian" },
+  { href: "/orders", label: "Orders", icon: ShoppingCart, keywords: "pesanan penjualan" },
+  { href: "/distribution", label: "Distribution", icon: Truck, keywords: "pengiriman kurir tracking" },
+  { href: "/assistant", label: "AI Assistant", icon: Sparkles, keywords: "agent ai chat analisis" },
+  { href: "/approvals", label: "Approval Center", icon: ClipboardCheck, keywords: "persetujuan approve" },
+  { href: "/reports", label: "Analytics", icon: FileBarChart, keywords: "laporan export csv" },
+];
+
+const ALL_ROUTES = [
+  ...NAV,
+  { href: "/settings", label: "Pengaturan", icon: Settings, keywords: "profil akun tim staf" },
+];
+
+const ROLE_LABEL: Record<string, string> = {
+  owner: "Owner",
+  manager: "Manager",
+  staff: "Staf",
+};
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { me, loading, logout } = useAuth();
+  const router = useRouter();
+  const path = usePathname();
+  const [menu, setMenu] = useState(false);
+  const [profile, setProfile] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pending, setPending] = useState(0);
+  const profileRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!loading && !me) router.replace("/login");
+  }, [loading, me, router]);
+
+  useEffect(() => {
+    setMenu(false);
+    setProfile(false);
+    setPalette(false);
+    setQuery("");
+  }, [path]);
+
+  useEffect(() => {
+    if (!me) return;
+    const load = () =>
+      api<{ pending_count: number }>("/api/approvals?status=pending")
+        .then((d) => setPending(d.pending_count))
+        .catch(() => undefined);
+    load();
+    const t = setInterval(load, 30000);
+    return () => clearInterval(t);
+  }, [me, path]);
+
+  // Tutup dropdown profil saat klik di luar atau tekan Escape; Ctrl+K untuk Command Palette
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfile(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((v) => !v);
+        setProfile(false);
+        setMenu(false);
+      } else if (e.key === "Escape") {
+        setProfile(false);
+        setMenu(false);
+        setPalette(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (palette) {
+      setQuery("");
+      setActiveIdx(0);
+      setTimeout(() => searchInputRef.current?.focus(), 20);
+    }
+  }, [palette]);
+
+  const filteredRoutes = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return ALL_ROUTES;
+    return ALL_ROUTES.filter(
+      (r) => r.label.toLowerCase().includes(q) || r.keywords.includes(q),
+    );
+  }, [query]);
+
+  useEffect(() => {
+    setActiveIdx(0);
+  }, [query]);
+
+  if (loading || !me) {
+    return (
+      <div className="grid min-h-screen place-items-center p-4">
+        <div className="flex flex-col items-center gap-3 rounded-card border border-white bg-white/85 px-8 py-6 shadow-soft backdrop-blur">
+          <Brand />
+          <div className="flex items-center gap-2 text-xs text-ink-muted">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
+            Memuat ruang kerja...
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const initials = me.user.name
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-30 border-b border-white/80 bg-white/85 backdrop-blur-md shadow-[0_8px_30px_-18px_rgba(23,37,84,0.22)]">
+        <div className="mx-auto flex h-16 max-w-[1540px] items-center gap-3 px-4 lg:px-8">
+          <Link href="/dashboard" className="shrink-0 rounded-xl focus-visible:outline-offset-4">
+            <Brand />
+          </Link>
+
+          <nav aria-label="Menu utama" className="hidden flex-1 justify-center xl:flex">
+            <ul className="flex items-center gap-0.5 rounded-2xl border border-line/70 bg-canvas/80 p-1">
+              {NAV.map(({ href, label, icon: Icon }) => {
+                const active = path.startsWith(href);
+                return (
+                  <li key={href} className="relative">
+                    <Link
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-medium transition-colors",
+                        active ? "text-white" : "text-ink-muted hover:text-navy",
+                      )}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="nav-active-pill"
+                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
+                        />
+                      )}
+                      <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline-block" />
+                      <span>{label}</span>
+                      {href === "/approvals" && pending > 0 && (
+                        <span
+                          className={cn(
+                            "ml-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold",
+                            active ? "bg-white/25 text-white" : "bg-orange text-white",
+                          )}
+                        >
+                          {pending}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPalette(true)}
+              aria-label="Buka pencarian cepat"
+              className="flex h-10 items-center gap-2 rounded-xl border border-line/80 bg-white/90 px-2.5 text-xs text-ink-muted shadow-sm transition hover:border-brand/40 hover:text-ink"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="hidden md:inline">Cari menu...</span>
+              <kbd className="hidden rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted md:inline-block">
+                Ctrl K
+              </kbd>
+            </button>
+
+            <Link
+              href="/approvals"
+              aria-label="Buka Approval Center"
+              title="Approval Center"
+              className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/80 bg-white/90 text-ink shadow-sm transition hover:border-brand/40 hover:text-brand"
+            >
+              <ClipboardCheck className="h-[18px] w-[18px]" />
+              {pending > 0 && (
+                <span
+                  className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-orange px-1 text-[10px] font-semibold text-white ring-2 ring-white"
+                  aria-label={`${pending} menunggu persetujuan`}
+                >
+                  {pending}
+                </span>
+              )}
+            </Link>
+
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={() => setProfile((v) => !v)}
+                aria-expanded={profile}
+                aria-label="Menu akun"
+                className="flex h-10 items-center gap-2 rounded-xl border border-line/80 bg-white/90 py-1 pl-1.5 pr-2.5 shadow-sm transition hover:border-brand/40"
+              >
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-navy to-brand text-[11px] font-semibold text-white">
+                  {initials}
+                </span>
+                <span className="hidden text-left leading-tight sm:block">
+                  <span className="block whitespace-nowrap text-[13px] font-semibold text-navy">
+                    {me.user.name}
+                  </span>
+                  <span className="block max-w-[140px] truncate text-[11px] text-ink-muted">
+                    {me.business.business_name}
+                  </span>
+                </span>
+                <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform", profile && "rotate-180")} />
+              </button>
+
+              <AnimatePresence>
+                {profile && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute right-0 mt-2 w-60 rounded-2xl border border-line/80 bg-white p-1.5 shadow-soft"
+                  >
+                    <div className="mb-1 border-b border-line/70 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-semibold text-navy">{me.user.name}</p>
+                        <span className="shrink-0 rounded-full bg-sky-soft px-2 py-0.5 text-[10px] font-semibold text-brand">
+                          {ROLE_LABEL[me.user.role] ?? me.user.role}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-muted">{me.user.email}</p>
+                    </div>
+                    <Link
+                      href="/settings"
+                      className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-ink transition hover:bg-sky-soft"
+                    >
+                      <Settings className="h-4 w-4 text-ink-muted" />
+                      Pengaturan
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        logout();
+                        router.replace("/login");
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-danger transition hover:bg-danger-soft"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Keluar
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            <button
+              type="button"
+              aria-label={menu ? "Tutup menu" : "Buka menu"}
+              onClick={() => setMenu((v) => !v)}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/80 bg-white/90 shadow-sm xl:hidden"
+            >
+              {menu ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        <AnimatePresence>
+          {menu && (
+            <motion.nav
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              aria-label="Menu utama"
+              className="overflow-hidden border-t border-line/70 bg-white/95 xl:hidden"
+            >
+              <div className="mx-auto grid max-w-[1540px] grid-cols-2 gap-1.5 p-3 sm:grid-cols-3">
+                {NAV.map(({ href, label, icon: Icon }) => {
+                  const active = path.startsWith(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      className={cn(
+                        "flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition",
+                        active ? "bg-brand text-white shadow-sm" : "text-ink hover:bg-sky-soft",
+                      )}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {href === "/approvals" && pending > 0 && (
+                        <span
+                          className={cn(
+                            "grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-[11px] font-semibold",
+                            active ? "bg-white/25 text-white" : "bg-orange text-white",
+                          )}
+                        >
+                          {pending}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {me.business.is_demo && (
+        <div className="border-b border-warning/20 bg-warning-soft/75 backdrop-blur">
+          <p className="mx-auto flex max-w-[1540px] items-center justify-center gap-1.5 px-4 py-1.5 text-center text-xs font-medium text-warning lg:px-8">
+            <Info className="h-3.5 w-3.5 shrink-0" />
+            <span>Mode demo: seluruh data di akun ini adalah simulasi, bukan transaksi bisnis nyata.</span>
+          </p>
+        </div>
+      )}
+
+      <main className="mx-auto max-w-[1540px] p-4 lg:p-8">{children}</main>
+
+      <AnimatePresence>
+        {palette && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]"
+          >
+            <button
+              type="button"
+              aria-label="Tutup pencarian"
+              onClick={() => setPalette(false)}
+              className="absolute inset-0 bg-navy/35 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.98 }}
+              transition={{ duration: 0.14 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Navigasi cepat"
+              className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white bg-white/95 shadow-2xl backdrop-blur-xl"
+            >
+              <div className="flex items-center gap-2.5 border-b border-line/80 px-4 py-3">
+                <Search className="h-4 w-4 shrink-0 text-ink-muted" />
+                <input
+                  ref={searchInputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setActiveIdx((i) => (filteredRoutes.length ? (i + 1) % filteredRoutes.length : 0));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setActiveIdx((i) =>
+                        filteredRoutes.length ? (i - 1 + filteredRoutes.length) % filteredRoutes.length : 0,
+                      );
+                    } else if (e.key === "Enter" && filteredRoutes[activeIdx]) {
+                      e.preventDefault();
+                      router.push(filteredRoutes[activeIdx].href);
+                      setPalette(false);
+                    }
+                  }}
+                  placeholder="Ketik nama halaman atau modul (mis. stok, po, ai)..."
+                  className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPalette(false)}
+                  className="rounded-md border border-line px-1.5 py-0.5 text-[10px] font-medium text-ink-muted hover:bg-canvas"
+                >
+                  ESC
+                </button>
+              </div>
+              <ul className="max-h-72 overflow-y-auto p-2">
+                {filteredRoutes.length === 0 ? (
+                  <li className="px-3 py-6 text-center text-sm text-ink-muted">
+                    Halaman tidak ditemukan.
+                  </li>
+                ) : (
+                  filteredRoutes.map(({ href, label, icon: Icon }, idx) => {
+                    const selected = idx === activeIdx;
+                    const current = path.startsWith(href);
+                    return (
+                      <li key={href}>
+                        <button
+                          type="button"
+                          onMouseEnter={() => setActiveIdx(idx)}
+                          onClick={() => {
+                            router.push(href);
+                            setPalette(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition",
+                            selected ? "bg-sky-soft text-brand" : "text-ink hover:bg-canvas",
+                          )}
+                        >
+                          <span className="flex items-center gap-2.5 font-medium">
+                            <Icon className="h-4 w-4 shrink-0" />
+                            {label}
+                          </span>
+                          {current && (
+                            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
+                              Aktif
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
