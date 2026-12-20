@@ -41,7 +41,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           </span>
         </div>
 
-        <div className="relative z-10 my-auto space-y-6 py-8">
+        <div className="relative z-10 my-auto space-y-5 py-5 xl:py-6">
           <div className="space-y-3">
             <h2 className="max-w-lg text-3xl font-semibold leading-tight tracking-tight xl:text-[34px]">
               Kendalikan stok, pengadaan, dan pengiriman dalam satu pusat komando.
@@ -66,8 +66,8 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
           </ul>
         </div>
 
-        <div className="relative z-10 overflow-hidden rounded-2xl border border-white/15 bg-white/95 p-3 shadow-2xl">
-          <div className="pointer-events-none h-40 w-full overflow-hidden rounded-xl">
+        <div className="relative z-10 overflow-hidden rounded-2xl border border-white/20 bg-gradient-to-b from-white via-[#F8FBFF] to-[#EAF1FF] p-2 shadow-2xl">
+          <div className="pointer-events-none aspect-[21/10] w-full overflow-hidden rounded-xl">
             <IsoScene />
           </div>
         </div>

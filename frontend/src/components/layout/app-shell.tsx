@@ -2,6 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   FileBarChart,
   Info,
@@ -50,11 +51,14 @@ const ROLE_LABEL: Record<string, string> = {
   staff: "Staf",
 };
 
+const NAV_STORAGE_KEY = "supplymate.desktop_nav_open";
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, loading, logout } = useAuth();
   const router = useRouter();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
+  const [navOpen, setNavOpen] = useState(true);
   const [profile, setProfile] = useState(false);
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,6 +66,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState(0);
   const profileRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(NAV_STORAGE_KEY);
+      if (saved === "false") setNavOpen(false);
+    } catch {
+      // Abaikan jika localStorage tidak tersedia
+    }
+  }, []);
+
+  const toggleDesktopNav = () => {
+    setNavOpen((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(NAV_STORAGE_KEY, String(next));
+      } catch {
+        // Abaikan jika localStorage tidak tersedia
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!loading && !me) router.replace("/login");
@@ -153,55 +178,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     .join("")
     .toUpperCase();
 
+  const activeRoute = ALL_ROUTES.find((r) => path.startsWith(r.href));
+
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-white/80 bg-white/85 backdrop-blur-md shadow-[0_8px_30px_-18px_rgba(23,37,84,0.22)]">
+        {/* Baris pertama: Brand, indikator modul aktif (saat navigasi tertutup), pencarian, approval, profil & kontrol */}
         <div className="mx-auto flex h-16 max-w-[1540px] items-center gap-3 px-4 lg:px-8">
           <Link href="/dashboard" className="shrink-0 rounded-xl focus-visible:outline-offset-4">
             <Brand />
           </Link>
 
-          <nav aria-label="Menu utama" className="hidden flex-1 justify-center xl:flex">
-            <ul className="flex items-center gap-0.5 rounded-2xl border border-line/70 bg-canvas/80 p-1">
-              {NAV.map(({ href, label, icon: Icon }) => {
-                const active = path.startsWith(href);
-                return (
-                  <li key={href} className="relative">
-                    <Link
-                      href={href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "relative z-10 flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-                        active ? "text-white" : "text-ink-muted hover:text-navy",
-                      )}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="nav-active-pill"
-                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                          className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
-                        />
-                      )}
-                      <Icon className="hidden h-3.5 w-3.5 shrink-0 2xl:inline-block" />
-                      <span>{label}</span>
-                      {href === "/approvals" && pending > 0 && (
-                        <span
-                          className={cn(
-                            "ml-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold",
-                            active ? "bg-white/25 text-white" : "bg-orange text-white",
-                          )}
-                        >
-                          {pending}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <AnimatePresence initial={false}>
+            {!navOpen && activeRoute && (
+              <motion.div
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
+                transition={{ duration: 0.16 }}
+                className="hidden min-w-0 items-center gap-2 rounded-xl border border-brand/20 bg-sky-soft/80 px-3 py-1.5 text-xs font-semibold text-brand xl:flex"
+              >
+                <activeRoute.icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{activeRoute.label}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setPalette(true)}
@@ -297,6 +300,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <button
               type="button"
+              onClick={toggleDesktopNav}
+              aria-expanded={navOpen}
+              aria-controls="desktop-secondary-nav"
+              aria-label={navOpen ? "Sembunyikan menu navigasi" : "Tampilkan menu navigasi"}
+              title={navOpen ? "Sembunyikan navigasi" : "Tampilkan navigasi"}
+              className="hidden h-10 shrink-0 items-center gap-1.5 rounded-xl border border-line/80 bg-white/90 px-2.5 text-xs font-medium text-ink-muted shadow-sm transition hover:border-brand/40 hover:text-navy xl:inline-flex"
+            >
+              <span>{navOpen ? "Tutup menu" : "Menu"}</span>
+              {navOpen ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+            </button>
+
+            <button
+              type="button"
               aria-label={menu ? "Tutup menu" : "Buka menu"}
               onClick={() => setMenu((v) => !v)}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/80 bg-white/90 shadow-sm xl:hidden"
@@ -305,6 +321,61 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
+
+        {/* Baris kedua (desktop collapsible): 9 menu utama SUPPLYMATE */}
+        <AnimatePresence initial={false}>
+          {navOpen && (
+            <motion.nav
+              id="desktop-secondary-nav"
+              aria-label="Menu utama"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="hidden overflow-hidden border-t border-line/60 bg-canvas/50 xl:block"
+            >
+              <div className="mx-auto max-w-[1540px] px-4 py-2 lg:px-8">
+                <ul className="flex items-center justify-between gap-1 rounded-2xl border border-line/70 bg-white/90 p-1 shadow-sm">
+                  {NAV.map(({ href, label, icon: Icon }) => {
+                    const active = path.startsWith(href);
+                    return (
+                      <li key={href} className="relative min-w-0">
+                        <Link
+                          href={href}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "relative z-10 flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-medium transition-colors",
+                            active ? "text-white" : "text-ink-muted hover:text-navy",
+                          )}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="nav-active-pill"
+                              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                              className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
+                            />
+                          )}
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{label}</span>
+                          {href === "/approvals" && pending > 0 && (
+                            <span
+                              className={cn(
+                                "ml-0.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold",
+                                active ? "bg-white/25 text-white" : "bg-orange text-white",
+                              )}
+                            >
+                              {pending}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </motion.nav>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {menu && (
