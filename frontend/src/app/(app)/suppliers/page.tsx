@@ -1,10 +1,10 @@
 "use client";
 import { MotionConfig } from "framer-motion";
-import { Eye, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { CheckCircle2, Eye, Package, Pencil, Plus, Trash2, Users, Warehouse, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Badge, Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, TextAreaField, Td, Th, useAction } from "@/components/ui/kit";
+import { Badge, Confirm, Empty, ErrorBlock, GlassCard, KpiCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, TextAreaField, Td, Th, useAction } from "@/components/ui/kit";
 import { useAuth } from "@/lib/auth";
 import { InventoryList, Supplier } from "@/lib/models";
 import { rupiah } from "@/lib/types";
@@ -42,11 +42,17 @@ export default function SuppliersPage() {
     <MotionConfig reducedMotion="user">
       <PageHeader title="Suppliers" desc="Kelola supplier, harga, dan lead time. Perbandingan hanya memakai data yang benar-benar terisi."
         actions={isMgr ? <Button onClick={() => openForm()}><Plus className="h-4 w-4" />Tambah supplier</Button> : undefined} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <KpiCard label="Total Supplier" value={data?.length} icon={Users} iconTone="bg-sky-soft text-brand" />
+        <KpiCard label="Produk Terhubung" value={data ? data.reduce((acc, s) => acc + s.offers.length, 0) : undefined} icon={Package} iconTone="bg-sky-soft text-brand" />
+        <KpiCard label="Total Pengadaan" value={data ? data.reduce((acc, s) => acc + s.procurement_count, 0) : undefined} icon={Warehouse} iconTone="bg-orange-soft text-orange" />
+        <KpiCard label="Pengadaan Diterima" value={data ? data.reduce((acc, s) => acc + s.received_count, 0) : undefined} icon={CheckCircle2} iconTone="bg-success-soft text-success" valueTone="text-success" />
+      </div>
       <GlassCard className="mb-5">
         {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : data!.length === 0 ? <Empty icon={Users} title="Belum ada supplier" text="Tambahkan supplier beserta produk, harga, dan lead time-nya." /> : (
           <Table><thead><tr><Th>Supplier</Th><Th>Kontak</Th><Th>Produk disuplai</Th><Th>Riwayat pengadaan</Th><Th className="text-right">Aksi</Th></tr></thead>
             <tbody>{data!.map((s) => (
-              <tr key={s.id}><Td className="font-medium">{s.name}</Td><Td>{s.contact_person ?? "-"}<div className="text-xs text-ink-muted">{s.phone ?? ""} {s.email ?? ""}</div></Td>
+              <tr key={s.id} className="hover:bg-sky-soft/30"><Td className="font-medium text-navy">{s.name}</Td><Td>{s.contact_person ?? "-"}<div className="text-xs text-ink-muted">{s.phone ?? ""} {s.email ?? ""}</div></Td>
                 <Td>{s.offers.length === 0 ? <span className="text-ink-muted">belum diisi</span> : s.offers.map((o) => o.product_name).join(", ")}</Td>
                 <Td>{s.procurement_count} pengadaan ({s.received_count} diterima)</Td>
                 <Td><div className="flex justify-end gap-1"><Button variant="ghost" size="sm" aria-label={`Detail ${s.name}`} onClick={() => setDetail(s.id)}><Eye className="h-4 w-4" /></Button>

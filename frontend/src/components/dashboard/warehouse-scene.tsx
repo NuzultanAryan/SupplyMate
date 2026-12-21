@@ -1,7 +1,12 @@
 "use client";
-import { memo } from "react";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { memo, useRef } from "react";
 import { MOVING, Pt, ROUTES, walk } from "@/lib/tracking";
 import { ShipmentStatus, TrackedShipment } from "@/lib/types";
+
+gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 // Supply Chain Journey isometrik 3D: Pemasok (kiri) -> Gudang SUPPLYMATE (tengah) -> Toko Pelanggan (kanan)
 const S = 17;
@@ -270,8 +275,8 @@ const StaticEnvironment = memo(function StaticEnvironment() {
     <g>
       <defs>
         <linearGradient id="ws-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#F4F8FE" />
-          <stop offset="100%" stopColor="#E8F0FE" />
+          <stop offset="0%" stopColor="#FFFFFF" />
+          <stop offset="100%" stopColor="#F5F8FF" />
         </linearGradient>
         <linearGradient id="ws-roof" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor="#3B82F6" />
@@ -316,11 +321,13 @@ const StaticEnvironment = memo(function StaticEnvironment() {
       />
 
       {/* Jalur Pemasok -> Gudang (cyan dengan panah arah masuk) */}
-      <polyline points={inboundPts} fill="none" stroke="#06B6D4" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="route-flow" />
-      <polygon points={`${ax},${ay} ${ax - 10},${ay - 6} ${ax - 8},${ay + 5}`} fill="#06B6D4" />
+      <g data-journey-route="inbound">
+        <polyline points={inboundPts} fill="none" stroke="#06B6D4" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="route-flow" />
+        <polygon points={`${ax},${ay} ${ax - 10},${ay - 6} ${ax - 8},${ay + 5}`} fill="#06B6D4" />
+      </g>
 
       {/* A. PEMASOK (sebelah kiri) */}
-      <g>
+      <g data-journey-stage="supplier">
         <IsoBox x={-10.6} y={6.6} z={0} w={3.4} d={3.4} h={0.18} tone="dock" stroke="#93C5FD" />
         <IsoBox x={-10.2} y={7.0} z={0.18} w={2.4} d={2.2} h={1.35} tone="base" stroke="#CBD5E1" />
         <IsoBox x={-10.3} y={6.9} z={1.53} w={2.6} d={2.4} h={0.28} tone="cyan" />
@@ -331,7 +338,7 @@ const StaticEnvironment = memo(function StaticEnvironment() {
       </g>
 
       {/* B. GUDANG SUPPLYMATE (tengah) */}
-      <g>
+      <g data-journey-stage="warehouse">
         {/* Bayangan & bangunan utama */}
         <IsoBox x={-3.6} y={-4.4} z={0} w={5.8} d={5.0} h={3.3} tone="base" stroke="#CBD5E1" strokeWidth={0.7} />
         <IsoBox x={-3.75} y={-4.55} z={3.3} w={6.1} d={5.3} h={0.34} tone="navy" />
@@ -393,7 +400,7 @@ const StaticEnvironment = memo(function StaticEnvironment() {
       </g>
 
       {/* C. TOKO PELANGGAN (sebelah kanan) */}
-      <g>
+      <g data-journey-stage="customer">
         <IsoBox x={9.9} y={-8.8} z={0} w={3.0} d={3.0} h={0.18} tone="dock" stroke="#93C5FD" />
         <IsoBox x={10.3} y={-8.4} z={0.18} w={2.2} d={2.2} h={1.8} tone="base" stroke="#CBD5E1" />
         {/* Kanopi toko & atap */}
@@ -435,6 +442,42 @@ export function WarehouseScene({
   progress: Record<number, number>;
   selectedId: number | null;
 }) {
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  useGSAP(
+    () => {
+      if (typeof window === "undefined") return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: svgRef.current,
+          start: "top 88%",
+          once: true,
+        },
+      });
+      tl.from("[data-journey-stage]", {
+        opacity: 0,
+        y: 12,
+        duration: 0.5,
+        stagger: 0.12,
+        ease: "power2.out",
+        clearProps: "transform,opacity",
+      }).from(
+        "[data-journey-route]",
+        {
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.15,
+          ease: "power1.out",
+          clearProps: "opacity",
+        },
+        "-=0.25",
+      );
+    },
+    { scope: svgRef },
+  );
+
   const sel = shipments.find((s) => s.id === selectedId);
   const route = sel ? ROUTES[sel.route_key] ?? ROUTES[0] : null;
   const rawT = sel ? progress[sel.id] ?? sel.progress : 0;
@@ -457,6 +500,7 @@ export function WarehouseScene({
 
   return (
     <svg
+      ref={svgRef}
       viewBox="0 0 1200 520"
       className="h-full w-full"
       preserveAspectRatio="xMidYMid meet"
@@ -466,13 +510,15 @@ export function WarehouseScene({
       <StaticEnvironment />
 
       {/* Jalur distribusi latar (semua rute keluar) */}
-      {ROUTES.map((r, i) => (
-        <polyline key={i} points={line(r)} fill="none" stroke="#CBD5E1" strokeWidth={2} strokeDasharray="4 6" strokeLinecap="round" />
-      ))}
+      <g data-journey-route="outbound-bg">
+        {ROUTES.map((r, i) => (
+          <polyline key={i} points={line(r)} fill="none" stroke="#CBD5E1" strokeWidth={2} strokeDasharray="4 6" strokeLinecap="round" />
+        ))}
+      </g>
 
       {/* Jalur aktif untuk pengiriman yang dipilih (oranye ke Toko Pelanggan) */}
       {w && route && (
-        <g>
+        <g data-journey-route="outbound-active">
           <polyline points={line(w.rest)} fill="none" stroke="#F97316" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" className="route-flow" />
           {w.done.length > 1 && (
             <polyline points={line(w.done)} fill="none" stroke="#2563EB" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" />

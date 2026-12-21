@@ -1,10 +1,10 @@
 "use client";
 import { MotionConfig, motion } from "framer-motion";
-import { AlertTriangle, Bot, CheckCircle2, ClipboardCheck, ShieldCheck, XCircle } from "lucide-react";
+import { AlertTriangle, Bot, CheckCircle2, ClipboardCheck, Clock, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, StatusBadge, Table, Td, Th, TextAreaField, useToast } from "@/components/ui/kit";
+import { Confirm, Empty, ErrorBlock, GlassCard, KpiCard, LoadingBlock, Modal, PageHeader, StatusBadge, Table, Td, Th, TextAreaField, useToast } from "@/components/ui/kit";
 import { Approval, ApprovalList } from "@/lib/models";
 import { rupiah } from "@/lib/types";
 import { fmtDateTime, post, put, useApi } from "@/lib/use-api";
@@ -55,10 +55,15 @@ export default function ApprovalsPage() {
   return (
     <MotionConfig reducedMotion="user">
       <PageHeader title="Approval Center" desc="Setiap tindakan penting dari AI menunggu keputusan Anda. AI tidak bisa menyetujui tindakannya sendiri." />
-      {data && !can && <p className="mb-4 flex items-center gap-2 rounded-2xl bg-warning-soft p-3 text-sm text-warning"><AlertTriangle className="h-4 w-4" />Akun Anda berperan staf: bisa melihat, tetapi hanya owner atau manager yang dapat menyetujui atau menolak.</p>}
-      <div className="mb-4 inline-flex rounded-2xl border border-white bg-white/85 p-1 shadow-soft" role="tablist">
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:gap-4">
+        <KpiCard label="Menunggu Keputusan" value={data ? pending.length : undefined} icon={Clock} iconTone={pending.length > 0 ? "bg-orange-soft text-orange" : "bg-sky-soft text-brand"} valueTone={pending.length > 0 ? "text-orange" : "text-navy"} />
+        <KpiCard label="Disetujui / Dieksekusi" value={data ? history.filter((a) => a.status === "executed" || a.status === "approved").length : undefined} icon={CheckCircle2} iconTone="bg-success-soft text-success" valueTone="text-success" />
+        <KpiCard label="Ditolak / Gagal" value={data ? history.filter((a) => a.status === "rejected" || a.status === "failed").length : undefined} icon={XCircle} iconTone="bg-danger-soft text-danger" />
+      </div>
+      {data && !can && <p className="mb-4 flex items-center gap-2 rounded-2xl border border-warning/25 bg-[#FEF7E0] p-3.5 text-sm text-[#B45309]"><AlertTriangle className="h-4 w-4 shrink-0" />Akun Anda berperan staf: bisa melihat, tetapi hanya owner atau manager yang dapat menyetujui atau menolak.</p>}
+      <div className="mb-4 inline-flex rounded-2xl border border-line/70 bg-white p-1 shadow-soft" role="tablist">
         {([["pending", `Menunggu (${pending.length})`], ["history", `Riwayat (${history.length})`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-medium", tab === k ? "bg-brand text-white" : "text-ink hover:bg-sky-soft")}>{l}</button>))}</div>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-medium transition", tab === k ? "bg-brand text-white shadow-sm" : "text-ink-muted hover:bg-sky-soft/60 hover:text-navy")}>{l}</button>))}</div>
 
       {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : list.length === 0 ? (
         <Empty icon={ClipboardCheck} title={tab === "pending" ? "Tidak ada yang menunggu persetujuan" : "Belum ada riwayat"} text={tab === "pending" ? "Minta AI Assistant menyusun rencana restock, dan usulannya akan muncul di sini." : "Keputusan yang sudah diambil akan tercatat di sini."} />
@@ -74,7 +79,7 @@ export default function ApprovalsPage() {
                 <div><p className="text-xs text-ink-muted">Dibuat</p><p className="font-medium">{fmtDateTime(a.created_at)}</p></div></div>
               <Table><thead><tr><Th>Produk</Th><Th>Jumlah</Th><Th>Harga satuan</Th><Th>Subtotal</Th></tr></thead><tbody>{a.payload.items.map((i) => (
                 <tr key={i.product_id}><Td>{i.product_name}</Td><Td>{i.quantity} {i.unit}</Td><Td>{rupiah(i.unit_price)}</Td><Td>{rupiah(i.quantity * i.unit_price)}</Td></tr>))}</tbody></Table>
-              <div className="grid gap-3 text-sm md:grid-cols-2"><div><p className="text-xs text-ink-muted">Alasan (reasoning)</p><p>{a.reasoning}</p></div><div><p className="text-xs text-ink-muted">Dampak yang diharapkan</p><p>{a.payload.expected_impact}</p></div></div>
+              <div className="grid gap-3 rounded-2xl border border-line/60 bg-canvas/60 p-3.5 text-sm md:grid-cols-2"><div><p className="text-xs font-medium text-ink-muted">Alasan (reasoning)</p><p className="mt-0.5 text-ink">{a.reasoning}</p></div><div><p className="text-xs font-medium text-ink-muted">Dampak yang diharapkan</p><p className="mt-0.5 text-ink">{a.payload.expected_impact}</p></div></div>
               {a.payload.edited_by && <p className="text-xs text-ink-muted">Jumlah/harga diubah oleh {a.payload.edited_by} sebelum disetujui.</p>}
               {a.status === "pending" ? (can ? (
                 <div className="flex flex-wrap justify-end gap-2"><Button variant="danger" disabled={busyId === a.id} onClick={() => { setRejecting(a); setReason(""); }}>Reject</Button>

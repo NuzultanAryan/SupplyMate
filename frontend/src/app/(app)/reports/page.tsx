@@ -36,19 +36,19 @@ export default function ReportsPage() {
     <MotionConfig reducedMotion="user">
       <PageHeader title="Analytics & Reports" desc="Laporan dari data aplikasi. Filter tanggal dan kategori, lalu ekspor ke CSV."
         actions={<Button onClick={exportCsv} disabled={dl || !data?.rows.length}><Download className="h-4 w-4" />{dl ? "Mengunduh..." : "Export CSV"}</Button>} />
-      <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-white bg-white/85 p-1 shadow-soft" role="tablist">
-        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("rounded-xl px-3.5 py-2 text-sm font-medium", kind === k ? "bg-brand text-white" : "hover:bg-sky-soft")}>{l}</button>)}</div>
+      <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-line/70 bg-white p-1.5 shadow-soft" role="tablist">
+        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("rounded-xl px-3.5 py-2 text-sm font-medium transition", kind === k ? "bg-brand text-white shadow-sm" : "text-ink-muted hover:bg-sky-soft/60 hover:text-navy")}>{l}</button>)}</div>
       <GlassCard className="mb-5"><div className="grid gap-3 md:grid-cols-3">
-        <div className="space-y-1.5"><label htmlFor="df" className="text-sm font-medium">Dari tanggal</label><input id="df" type="date" value={f.date_from} onChange={(e) => setF({ ...f, date_from: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm" /></div>
-        <div className="space-y-1.5"><label htmlFor="dt" className="text-sm font-medium">Sampai tanggal</label><input id="dt" type="date" value={f.date_to} onChange={(e) => setF({ ...f, date_to: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm" /></div>
-        <div className="space-y-1.5"><label htmlFor="ct" className="text-sm font-medium">Kategori produk</label><select id="ct" disabled={!showCat} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm disabled:opacity-50">
+        <div className="space-y-1.5"><label htmlFor="df" className="text-sm font-medium text-ink">Dari tanggal</label><input id="df" type="date" value={f.date_from} onChange={(e) => setF({ ...f, date_from: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>
+        <div className="space-y-1.5"><label htmlFor="dt" className="text-sm font-medium text-ink">Sampai tanggal</label><input id="dt" type="date" value={f.date_to} onChange={(e) => setF({ ...f, date_to: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>
+        <div className="space-y-1.5"><label htmlFor="ct" className="text-sm font-medium text-ink">Kategori produk</label><select id="ct" disabled={!showCat} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10 disabled:opacity-50">
           <option value="">Semua kategori</option>{data?.categories.map((c) => <option key={c}>{c}</option>)}</select></div></div>
         {(f.date_from || f.date_to || f.category) && <button onClick={() => setF({ date_from: "", date_to: "", category: "" })} className="mt-2 text-xs font-medium text-brand">Hapus filter</button>}</GlassCard>
 
       {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : data && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Object.entries(data.summary).map(([k, v]) => <GlassCard key={k}><p className="text-xs text-ink-muted">{label(k)}</p><p className="text-xl font-semibold">{v === null ? "Belum ada data" : MONEY.has(k) ? rupiah(v) : v}</p></GlassCard>)}</div>
-          <GlassCard><h2 className="mb-3 text-base font-semibold">{data.title}</h2>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Object.entries(data.summary).map(([k, v]) => <GlassCard key={k} className="p-4"><p className="text-xs font-medium text-ink-muted">{label(k)}</p><p className="mt-1 text-xl font-bold tracking-tight text-navy tabular-nums">{v === null ? "Belum ada data" : MONEY.has(k) ? rupiah(v) : v}</p></GlassCard>)}</div>
+          <GlassCard><h2 className="mb-3 text-base font-semibold text-navy">{data.title}</h2>
             {data.chart.data.length === 0 ? <p className="rounded-control bg-sky-soft/70 p-4 text-center text-sm text-ink-muted">Tidak ada data untuk ditampilkan pada grafik.</p> : (
               <ResponsiveContainer width="100%" height={240}>{data.chart.type === "line" ? (
                 <LineChart data={data.chart.data}><CartesianGrid vertical={false} stroke="#E2E8F0" /><XAxis dataKey={data.chart.x} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} /><YAxis width={56} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} /><Tooltip /><Legend />

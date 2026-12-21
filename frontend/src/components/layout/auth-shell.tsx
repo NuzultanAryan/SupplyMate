@@ -75,7 +75,7 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
 
       {/* Panel kanan: form autentikasi */}
       <section className="relative flex min-h-screen flex-col items-center justify-center p-5 sm:p-8 lg:p-12">
-        <div className="w-full max-w-[440px] space-y-6 rounded-[24px] border border-white/90 bg-white/95 p-7 shadow-soft backdrop-blur sm:p-9">
+        <div className="w-full max-w-[440px] space-y-6 rounded-[24px] border border-line/70 bg-white p-7 shadow-soft sm:p-9">
           <div className="lg:hidden">
             <Brand />
           </div>

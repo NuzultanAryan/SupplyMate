@@ -56,17 +56,17 @@ export default function ProcurementPage() {
         actions={isMgr ? <Button onClick={() => setForm({ supplier: "", rows: [{ product_id: "", quantity: "1", price: "" }] })}><Plus className="h-4 w-4" />Buat pengadaan</Button> : undefined} />
       <GlassCard className="mb-5"><ol className="flex flex-wrap items-stretch gap-2" aria-label="Alur pengadaan">
         {FLOW.map((f, i) => { const n = f.label === "AI ANALYSIS" ? data?.items.filter((p) => p.created_by_agent).length : f.match.reduce((s, m) => s + (data?.counts[m] ?? 0), 0); return (
-          <li key={f.label} className="flex flex-1 items-center gap-2"><div className="min-w-[130px] flex-1 rounded-2xl border border-white bg-white/70 p-3">
-            <p className="text-[11px] font-semibold tracking-wide">{f.label}</p><p className="text-[11px] text-ink-muted">{f.sub}</p>
-            <motion.p key={n} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="text-2xl font-semibold">{n ?? "-"}</motion.p></div>
+          <li key={f.label} className="flex flex-1 items-center gap-2"><div className="min-w-[130px] flex-1 rounded-2xl border border-line/70 bg-canvas/70 p-3.5">
+            <p className="text-[11px] font-semibold tracking-wide text-navy">{f.label}</p><p className="text-[11px] text-ink-muted">{f.sub}</p>
+            <motion.p key={n} initial={{ scale: 1.18 }} animate={{ scale: 1 }} className="mt-1 text-2xl font-bold tabular-nums text-navy">{n ?? "-"}</motion.p></div>
             {i < FLOW.length - 1 && <ArrowRight className="hidden h-4 w-4 shrink-0 text-ink-muted md:block" aria-hidden />}</li>); })}</ol></GlassCard>
 
       <GlassCard>
-        <div className="mb-3 max-w-xs"><select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm"><option value="">Semua status</option>{data?.statuses.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="mb-4 max-w-xs"><select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10"><option value="">Semua status</option>{data?.statuses.map((s) => <option key={s}>{s}</option>)}</select></div>
         {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : data!.items.length === 0 ? <Empty icon={Warehouse} title="Belum ada pengadaan" text="Buat pengadaan manual, atau minta AI Assistant menyusun rencana restock." /> : (
           <Table><thead><tr><Th>#</Th><Th>Tanggal</Th><Th>Supplier</Th><Th>Produk</Th><Th>Estimasi biaya</Th><Th>Status</Th><Th className="text-right">Aksi</Th></tr></thead>
             <tbody>{data!.items.map((p) => (
-              <tr key={p.id}><Td>#{p.id}</Td><Td>{fmtDay(p.created_at)}</Td><Td className="font-medium">{p.supplier_name}{p.created_by_agent && <span className="ml-1.5 align-middle"><Badge tone="blue">AI</Badge></span>}</Td>
+              <tr key={p.id} className="hover:bg-sky-soft/30"><Td className="font-mono text-xs text-ink-muted">#{p.id}</Td><Td>{fmtDay(p.created_at)}</Td><Td className="font-medium text-navy">{p.supplier_name}{p.created_by_agent && <span className="ml-1.5 align-middle"><Badge tone="blue">AI</Badge></span>}</Td>
                 <Td className="max-w-[240px] truncate">{p.items.map((i) => `${i.product_name} ×${i.quantity}`).join(", ")}</Td><Td>{rupiah(p.total_cost)}</Td><Td><StatusBadge s={p.status} /></Td>
                 <Td><div className="flex justify-end"><Button variant="ghost" size="sm" aria-label={`Detail pengadaan ${p.id}`} onClick={() => setDetail(p.id)}><Eye className="h-4 w-4" /></Button></div></Td></tr>))}</tbody></Table>)}
       </GlassCard>

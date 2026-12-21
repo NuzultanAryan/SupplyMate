@@ -116,22 +116,22 @@ export default function AssistantPage() {
   return (
     <MotionConfig reducedMotion="user">
       <PageHeader title="AI Assistant" desc="Supply Chain Orchestrator: membaca data, menganalisis, menyusun rencana, lalu menunggu persetujuan Anda."
-        actions={<>{status.data && <Badge tone={status.data.mode === "live" ? "green" : "amber"}>{status.data.mode === "live" ? "Live: terhubung ke model AI" : "Demo Mode"}</Badge>}<button onClick={newChat} className="inline-flex h-10 items-center gap-2 rounded-xl border border-white bg-white/85 px-3 text-sm shadow-soft"><Plus className="h-4 w-4" />Percakapan baru</button></>} />
-      {status.data?.mode === "demo" && <p className="mb-4 rounded-2xl bg-warning-soft p-3 text-xs text-warning">{status.data.label}. Tools yang dipanggil tetap sungguhan dan membaca data aplikasi Anda; yang berbeda hanya pemilihan langkah memakai aturan, bukan model AI. Isi GEMINI_API_KEY di backend untuk mode Live.</p>}
-      <div className="grid gap-5 xl:grid-cols-[220px_minmax(0,1fr)_340px]">
-        <GlassCard className="hidden h-fit xl:block"><h2 className="mb-2 text-sm font-semibold">Riwayat</h2>
+        actions={<>{status.data && <Badge tone={status.data.mode === "live" ? "green" : "amber"}>{status.data.mode === "live" ? "Live: terhubung ke model AI" : "Demo Mode"}</Badge>}<button onClick={newChat} className="inline-flex h-10 items-center gap-2 rounded-control border border-line bg-white px-3.5 text-sm font-medium text-navy shadow-sm transition hover:border-brand/35 hover:bg-sky-soft/40"><Plus className="h-4 w-4" />Percakapan baru</button></>} />
+      {status.data?.mode === "demo" && <p className="mb-4 rounded-2xl border border-warning/25 bg-[#FEF7E0] p-3.5 text-xs text-[#B45309]">{status.data.label}. Tools yang dipanggil tetap sungguhan dan membaca data aplikasi Anda; yang berbeda hanya pemilihan langkah memakai aturan, bukan model AI. Isi GEMINI_API_KEY di backend untuk mode Live.</p>}
+      <div className="grid gap-5 xl:grid-cols-[230px_minmax(0,1fr)_340px]">
+        <GlassCard className="hidden h-fit xl:block"><h2 className="mb-2.5 text-sm font-semibold text-navy">Riwayat</h2>
           {!sessions.data?.length ? <p className="text-xs text-ink-muted">Belum ada percakapan.</p> : <ul className="space-y-1">{sessions.data.map((s) => (
-            <li key={s.id}><button onClick={() => openSession(s.id)} className={cn("w-full truncate rounded-xl px-2.5 py-2 text-left text-xs hover:bg-sky-soft", sid === s.id && "bg-sky-soft font-medium")}>{s.title}</button></li>))}</ul>}</GlassCard>
+            <li key={s.id}><button onClick={() => openSession(s.id)} className={cn("w-full truncate rounded-xl px-2.5 py-2 text-left text-xs transition hover:bg-sky-soft/70", sid === s.id && "bg-sky-soft font-semibold text-brand")}>{s.title}</button></li>))}</ul>}</GlassCard>
 
         <GlassCard className="flex min-h-[560px] flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite">
+          <div className="flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite" data-lenis-prevent>
             {msgs.length === 0 && (
               <div className="grid place-items-center gap-3 py-8 text-center"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-sky-soft text-brand"><Bot className="h-6 w-6" /></span>
-                <p className="font-medium">Apa yang ingin Anda periksa hari ini?</p><p className="max-w-md text-sm text-ink-muted">Saya hanya memakai data aplikasi Anda dan tidak mengeksekusi tindakan penting tanpa persetujuan.</p>
-                <div className="flex flex-wrap justify-center gap-2">{PROMPTS.map((p) => <button key={p} onClick={() => send(p)} disabled={busy} className="max-w-xs rounded-2xl border border-line bg-white px-3 py-2 text-left text-xs hover:bg-sky-soft disabled:opacity-60">{p.length > 90 ? p.slice(0, 88) + "..." : p}</button>)}</div></div>)}
+                <p className="font-semibold text-navy">Apa yang ingin Anda periksa hari ini?</p><p className="max-w-md text-sm text-ink-muted">Saya hanya memakai data aplikasi Anda dan tidak mengeksekusi tindakan penting tanpa persetujuan.</p>
+                <div className="flex flex-wrap justify-center gap-2">{PROMPTS.map((p) => <button key={p} onClick={() => send(p)} disabled={busy} className="max-w-xs rounded-2xl border border-line bg-canvas/70 px-3.5 py-2.5 text-left text-xs transition hover:border-brand/35 hover:bg-sky-soft/60 disabled:opacity-60">{p.length > 90 ? p.slice(0, 88) + "..." : p}</button>)}</div></div>)}
             <AnimatePresence initial={false}>{msgs.map((m) => (
               <motion.div key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={cn("flex", m.role === "user" && "justify-end")}>
-                <div className={cn("max-w-[92%] rounded-2xl px-4 py-3", m.role === "user" ? "bg-brand text-white" : "bg-white")}>
+                <div className={cn("max-w-[92%] rounded-2xl px-4 py-3", m.role === "user" ? "bg-brand text-white shadow-sm" : "border border-line/70 bg-canvas/70")}>
                   {m.role === "user" ? <p className="text-sm">{m.content}</p> : <RichText text={m.content} />}
                   {m.role === "assistant" && m.meta?.tools && m.meta.tools.length > 0 && <p className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-ink-muted"><Wrench className="h-3 w-3" />{m.meta.tools.join(", ")}</p>}</div></motion.div>))}</AnimatePresence>
             {busy && <div className="flex items-center gap-2 text-sm text-ink-muted"><Loader2 className="h-4 w-4 animate-spin" />Agent sedang bekerja...</div>}
@@ -144,18 +144,18 @@ export default function AssistantPage() {
             <div ref={endRef} />
           </div>
           <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-            <input aria-label="Pesan untuk AI Assistant" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Tulis pertanyaan atau instruksi..." maxLength={2000} className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3 text-sm" />
-            <button type="submit" disabled={busy || input.trim().length < 2} aria-label="Kirim" className="grid h-11 w-11 place-items-center rounded-xl bg-brand text-white disabled:opacity-50"><Send className="h-4 w-4" /></button></form>
+            <input aria-label="Pesan untuk AI Assistant" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Tulis pertanyaan atau instruksi..." maxLength={2000} className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-white px-3.5 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" />
+            <button type="submit" disabled={busy || input.trim().length < 2} aria-label="Kirim" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand text-white shadow-sm transition hover:bg-brand-dark disabled:opacity-50"><Send className="h-4 w-4" /></button></form>
         </GlassCard>
 
         <div className="space-y-4">
-          <GlassCard><h2 className="mb-3 text-sm font-semibold">Alur Kerja Agent</h2>
+          <GlassCard><h2 className="mb-3 text-sm font-semibold text-navy">Alur Kerja Agent</h2>
             <ol className="space-y-2">{stepList.map((s) => { const st = derived[s.key] ?? "pending"; return (
               <li key={s.key} className="flex items-center gap-2.5 text-sm">{icon(st)}<span className={cn(st === "pending" && "text-ink-muted")}>{s.label}</span><span className="ml-auto text-[11px] text-ink-muted">{stateLabel[st]}</span></li>); })}</ol>
             <p className="mt-3 text-[11px] text-ink-muted">Status berasal dari kejadian backend yang sebenarnya. Langkah 7-8 baru berjalan setelah Anda menyetujui di Approval Center.</p></GlassCard>
-          <GlassCard><h2 className="mb-3 text-sm font-semibold">Eksekusi Tools</h2>
+          <GlassCard><h2 className="mb-3 text-sm font-semibold text-navy">Eksekusi Tools</h2>
             {tools.length === 0 ? <p className="text-xs text-ink-muted">Belum ada tool yang dipanggil pada permintaan ini.</p> : <ul className="space-y-2">{tools.map((t, i) => (
-              <motion.li key={i} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} className="rounded-xl bg-white/70 p-2.5 text-xs"><div className="flex items-center gap-2"><Badge tone={KIND_TONE[t.kind] ?? "blue"}>{t.kind}</Badge><code className="truncate font-medium">{t.name}</code>
+              <motion.li key={i} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} className="rounded-xl border border-line/60 bg-canvas/70 p-2.5 text-xs"><div className="flex items-center gap-2"><Badge tone={KIND_TONE[t.kind] ?? "blue"}>{t.kind}</Badge><code className="truncate font-medium">{t.name}</code>
                 <span className="ml-auto">{t.status === "running" ? <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> : t.status === "success" ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <XCircle className="h-3.5 w-3.5 text-danger" />}</span></div>
                 {t.summary && <p className="mt-1 text-ink-muted">{t.summary}</p>}</motion.li>))}</ul>}</GlassCard>
         </div>

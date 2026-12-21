@@ -48,19 +48,19 @@ export default function OrdersPage() {
       <GlassCard className="mb-5"><ol className="grid grid-cols-2 gap-2 md:grid-cols-6" aria-label="Pipeline pesanan">
         {PIPE.map((s, i) => (
           <li key={s}><button onClick={() => setStatus(status === s ? "" : s)} aria-pressed={status === s}
-            className={cn("relative w-full rounded-2xl border p-3 text-left transition-colors", status === s ? "border-brand bg-brand text-white" : "border-white bg-white/70 hover:bg-sky-soft")}>
+            className={cn("relative w-full rounded-2xl border p-3.5 text-left transition-all", status === s ? "border-brand bg-brand text-white shadow-sm" : "border-line/70 bg-canvas/70 hover:border-brand/35 hover:bg-sky-soft/60")}>
             <p className="text-[11px] font-semibold tracking-wide">{i + 1}. {s.toUpperCase()}</p>
-            <motion.p key={data?.counts[s]} initial={{ scale: 1.25, opacity: 0.5 }} animate={{ scale: 1, opacity: 1 }} className="text-2xl font-semibold">{data?.counts[s] ?? "-"}</motion.p></button></li>))}
+            <motion.p key={data?.counts[s]} initial={{ scale: 1.18, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="mt-1 text-2xl font-bold tabular-nums">{data?.counts[s] ?? "-"}</motion.p></button></li>))}
       </ol></GlassCard>
 
       <GlassCard>
-        <div className="mb-3 grid gap-2 md:grid-cols-[1fr_200px]">
-          <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-ink-muted" /><input aria-label="Cari pesanan" placeholder="Cari pelanggan atau nomor pesanan..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 w-full rounded-control border border-line bg-white pl-9 pr-3 text-sm" /></div>
-          <select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 rounded-control border border-line bg-white px-3 text-sm"><option value="">Semua status</option>{data?.statuses.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div className="mb-4 grid gap-2.5 md:grid-cols-[1fr_200px]">
+          <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-ink-muted" /><input aria-label="Cari pesanan" placeholder="Cari pelanggan atau nomor pesanan..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 w-full rounded-control border border-line bg-white pl-9 pr-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>
+          <select aria-label="Filter status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-10 rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10"><option value="">Semua status</option>{data?.statuses.map((s) => <option key={s}>{s}</option>)}</select></div>
         {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : data!.items.length === 0 ? <Empty icon={ShoppingCart} title={qs ? "Tidak ada pesanan yang cocok" : "Belum ada pesanan"} text={qs ? "Ubah pencarian atau filter." : "Buat pesanan pertama untuk mulai memantau pemenuhan."} /> : (
           <Table><thead><tr><Th>#</Th><Th>Pelanggan</Th><Th>Tanggal</Th><Th>Produk</Th><Th>Total</Th><Th>Status</Th><Th>Pengiriman</Th><Th>Risiko</Th><Th className="text-right">Aksi</Th></tr></thead>
             <tbody>{data!.items.map((o) => (
-              <tr key={o.id}><Td>#{o.id}</Td><Td className="font-medium">{o.customer_name}</Td><Td>{fmtDay(o.order_date)}</Td>
+              <tr key={o.id} className="hover:bg-sky-soft/30"><Td className="font-mono text-xs text-ink-muted">#{o.id}</Td><Td className="font-medium text-navy">{o.customer_name}</Td><Td>{fmtDay(o.order_date)}</Td>
                 <Td className="max-w-[220px] truncate">{o.items.map((i) => `${i.product_name} ×${i.quantity}`).join(", ")}</Td><Td>{rupiah(o.total_amount)}</Td>
                 <Td><StatusBadge s={o.status} /></Td><Td>{o.shipment ? <StatusBadge s={o.shipment.status} /> : <span className="text-ink-muted">-</span>}</Td>
                 <Td>{o.stock_short ? <Badge tone="red">Stok kurang</Badge> : o.overdue ? <Badge tone="amber">Lewat estimasi</Badge> : <span className="text-ink-muted">-</span>}</Td>
