@@ -286,13 +286,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* Sidebar kiri vertikal (Desktop) */}
-      <motion.aside
+      <aside
         id="primary-sidebar"
         aria-label="Navigasi utama"
-        initial={false}
-        animate={{ width: collapsed ? 80 : 248 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
-        className="sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line/70 bg-white/95 shadow-[6px_0_30px_-24px_rgba(23,37,84,0.2)] backdrop-blur-md lg:flex"
+        className={cn(
+          "sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line/70 bg-white/95 shadow-[6px_0_30px_-24px_rgba(23,37,84,0.2)] backdrop-blur-md lg:flex",
+          collapsed ? "w-20" : "w-[248px]",
+        )}
       >
         {/* Logo & tombol lipat sidebar */}
         <div className={cn("flex h-16 items-center border-b border-line/60 px-4", collapsed ? "justify-center" : "justify-between")}>
@@ -433,7 +433,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </li>
           </ul>
         </div>
-      </motion.aside>
+      </aside>
 
       {/* Kolom kanan: Top Header + Demo Banner + Konten Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -668,9 +668,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AnimatePresence>
             {mobileMenu && (
               <motion.nav
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16, ease: "easeOut" }}
                 aria-label="Menu mobile"
                 className="overflow-hidden border-t border-line/70 bg-white/95 lg:hidden"
               >
