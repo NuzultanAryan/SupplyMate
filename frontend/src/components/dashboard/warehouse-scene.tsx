@@ -2,9 +2,15 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { memo, useRef } from "react";
+import dynamic from "next/dynamic";
+import { memo, useRef, useState } from "react";
 import { MOVING, Pt, ROUTES, walk } from "@/lib/tracking";
 import { ShipmentStatus, TrackedShipment } from "@/lib/types";
+
+const Warehouse3D = dynamic(() => import("./warehouse-3d"), {
+  ssr: false,
+  loading: () => <div className="grid h-full w-full place-items-center bg-[#EEF4FF] text-xs font-medium text-ink-muted">Memuat scene 3D...</div>,
+});
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
@@ -434,6 +440,35 @@ const StaticEnvironment = memo(function StaticEnvironment() {
 });
 
 export function WarehouseScene({
+  shipments,
+  progress,
+  selectedId,
+}: {
+  shipments: TrackedShipment[];
+  progress: Record<number, number>;
+  selectedId: number | null;
+}) {
+  const [use3D, setUse3D] = useState(true);
+  return (
+    <div className="relative h-full w-full">
+      {use3D ? (
+        <Warehouse3D shipments={shipments} progress={progress} selectedId={selectedId} />
+      ) : (
+        <WarehouseScene2D shipments={shipments} progress={progress} selectedId={selectedId} />
+      )}
+      <button
+        type="button"
+        onClick={() => setUse3D((v) => !v)}
+        className="absolute right-3 top-3 z-10 rounded-full border border-white/80 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-navy shadow-sm backdrop-blur-sm transition hover:bg-white"
+        title={use3D ? "Beralih ke tampilan isometrik 2D" : "Beralih ke tampilan 3D interaktif"}
+      >
+        {use3D ? "Mode 3D" : "Mode 2D"}
+      </button>
+    </div>
+  );
+}
+
+function WarehouseScene2D({
   shipments,
   progress,
   selectedId,

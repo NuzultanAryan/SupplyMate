@@ -39,7 +39,10 @@ export function Glass({ children, delay = 0, className }: { children: React.Reac
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, delay, ease: "easeOut" }}
-      className={cn("min-w-0 rounded-card border border-line/70 bg-white p-5 shadow-soft", className)}
+      className={cn(
+        "min-w-0 rounded-card border border-line/70 bg-white/95 p-5 shadow-soft transition-[border-color,box-shadow] duration-200 hover:border-brand/20 hover:shadow-[0_18px_40px_-18px_rgba(37,99,235,0.26),0_2px_8px_-2px_rgba(23,37,84,0.08)]",
+        className,
+      )}
     >
       {children}
     </motion.section>
@@ -88,54 +91,73 @@ const Bar2 = ({ pct, color }: { pct: number; color: string }) => (
 export const KpiSummaryRow = memo(function KpiSummaryRow({ d }: { d: Summary }) {
   const items = [
     {
+      href: "/inventory",
       label: "Total Produk",
       value: d.total_products,
       hint: `${d.skus_in_stock} SKU tersedia`,
       icon: Package,
       iconTone: "bg-sky-soft text-brand",
       valueTone: "text-navy",
+      barTone: "from-brand to-accent",
     },
     {
+      href: "/inventory",
       label: "Stok Rendah",
       value: d.low_stock_count,
       hint: d.out_of_stock_count > 0 ? `${d.out_of_stock_count} produk habis` : "Tidak ada stok habis",
       icon: AlertTriangle,
       iconTone: d.low_stock_count > 0 ? "bg-orange-soft text-orange" : "bg-success-soft text-success",
       valueTone: d.low_stock_count > 0 ? "text-orange" : "text-success",
+      barTone: d.low_stock_count > 0 ? "from-orange to-amber-400" : "from-success to-emerald-400",
     },
     {
+      href: "/orders",
       label: "Pesanan Tertunda",
       value: d.pending_orders,
       hint: d.at_risk_orders.length > 0 ? `${d.at_risk_orders.length} pesanan berisiko` : "Pemenuhan aman",
       icon: d.pending_orders > 0 ? Clock : ShoppingCart,
       iconTone: d.pending_orders > 0 ? "bg-warning-soft text-warning" : "bg-sky-soft text-brand",
       valueTone: "text-navy",
+      barTone: d.at_risk_orders.length > 0 ? "from-danger to-orange" : "from-brand to-blue-400",
     },
     {
+      href: "/distribution",
       label: "Pengiriman Aktif",
       value: d.active_shipments,
       hint: d.shipments_delayed > 0 ? `${d.shipments_delayed} terlambat` : `${d.shipments_in_transit} dalam perjalanan`,
       icon: Truck,
       iconTone: d.shipments_delayed > 0 ? "bg-danger-soft text-danger" : "bg-sky-soft text-brand",
       valueTone: d.shipments_delayed > 0 ? "text-danger" : "text-navy",
+      barTone: d.shipments_delayed > 0 ? "from-danger to-rose-400" : "from-accent to-brand",
     },
   ];
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
       {items.map((item, idx) => (
-        <Glass key={item.label} delay={idx * 0.04} className="flex items-center justify-between gap-3 p-4">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-ink-muted">{item.label}</p>
-            <p className={cn("mt-1 text-2xl font-bold tracking-tight tabular-nums", item.valueTone)}>
-              <AnimatedNumber value={item.value} />
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-ink-muted">{item.hint}</p>
-          </div>
-          <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", item.iconTone)}>
-            <item.icon className="h-5 w-5" />
-          </span>
-        </Glass>
+        <motion.div
+          key={item.label}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: idx * 0.04, ease: "easeOut" }}
+        >
+          <Link
+            href={item.href}
+            className="group relative flex h-full items-center justify-between gap-3 overflow-hidden rounded-card border border-line/70 bg-white/95 p-4 shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-[0_18px_36px_-16px_rgba(37,99,235,0.28)]"
+          >
+            <span className={cn("absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r opacity-85", item.barTone)} aria-hidden />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-medium text-ink-muted">{item.label}</p>
+              <p className={cn("mt-1.5 text-[28px] font-bold leading-none tracking-tight tabular-nums", item.valueTone)}>
+                <AnimatedNumber value={item.value} />
+              </p>
+              <p className="mt-1.5 truncate text-[11px] font-medium text-ink-muted">{item.hint}</p>
+            </div>
+            <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl transition-transform duration-200 group-hover:scale-105", item.iconTone)}>
+              <item.icon className="h-5 w-5" />
+            </span>
+          </Link>
+        </motion.div>
       ))}
     </div>
   );
@@ -304,11 +326,11 @@ export const AlertsPanel = memo(function AlertsPanel({ d, delay, className }: { 
           <li key={i}>
             <Link
               href={r.href}
-              className="flex items-center gap-2.5 rounded-2xl border border-line/60 bg-canvas/55 p-2.5 transition hover:border-brand/30 hover:bg-sky-soft/45"
+              className="group flex items-center gap-2.5 rounded-2xl border border-line/60 bg-canvas/55 p-2.5 transition-all duration-150 hover:border-brand/30 hover:bg-sky-soft/50"
             >
               <span
                 className={cn(
-                  "grid h-8 w-8 shrink-0 place-items-center rounded-xl",
+                  "grid h-8 w-8 shrink-0 place-items-center rounded-xl transition-transform duration-150 group-hover:scale-105",
                   r.sev === "ok" ? "bg-success-soft text-success" : SEV[r.sev],
                 )}
               >
@@ -318,7 +340,7 @@ export const AlertsPanel = memo(function AlertsPanel({ d, delay, className }: { 
                 <p className="truncate text-[13px] font-semibold leading-tight text-navy">{r.title}</p>
                 <p className="mt-0.5 truncate text-[11px] text-ink-muted">{r.detail}</p>
               </div>
-              <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand" />
             </Link>
           </li>
         ))}
@@ -332,11 +354,12 @@ export const InsightsPanel = memo(function InsightsPanel({ d, delay, className }
   const rest = d.insights.slice(1, 3);
 
   return (
-    <Glass delay={delay} className={className}>
-      <Head icon={Sparkles} title="AI Business Insights" hint="Ringkasan otomatis berbasis aturan data" />
+    <Glass delay={delay} className={cn("relative overflow-hidden border-brand/15 bg-gradient-to-br from-white via-white to-[#EEF4FF]", className)}>
+      <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-brand/10 blur-2xl" aria-hidden />
+      <Head icon={Sparkles} title="AI Business Insights" hint="Ringkasan otomatis berbasis data aktual" iconTone="bg-gradient-to-br from-brand to-indigo-600 text-white shadow-sm" />
       {topInsight && (
-        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-brand/15 bg-sky-soft/75 p-3.5">
-          <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white shadow-sm", SEV[topInsight.severity])}>
+        <div className="mb-3 flex items-start gap-3 rounded-2xl border border-brand/15 bg-white/90 p-3.5 shadow-sm">
+          <span className={cn("mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl", SEV[topInsight.severity])}>
             <Lightbulb className="h-4 w-4" />
           </span>
           <p className="text-[13px] font-medium leading-snug text-navy">{topInsight.text}</p>
@@ -345,7 +368,7 @@ export const InsightsPanel = memo(function InsightsPanel({ d, delay, className }
       {rest.length > 0 && (
         <ul className="mb-3 space-y-1.5">
           {rest.map((i, k) => (
-            <li key={k} className="flex items-start gap-2 rounded-xl bg-canvas/70 px-3 py-2 text-xs leading-snug text-ink-muted">
+            <li key={k} className="flex items-start gap-2 rounded-xl border border-line/50 bg-white/75 px-3 py-2 text-xs leading-snug text-ink-muted">
               <span className={cn("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded", SEV[i.severity])}>
                 {i.severity === "info" ? <Info className="h-2.5 w-2.5" /> : <AlertTriangle className="h-2.5 w-2.5" />}
               </span>
@@ -356,10 +379,10 @@ export const InsightsPanel = memo(function InsightsPanel({ d, delay, className }
       )}
       <Link
         href="/assistant"
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-sm font-medium text-white shadow-sm transition hover:bg-brand-dark"
+        className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand to-[#1d4ed8] px-4 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgba(37,99,235,0.5)] transition hover:brightness-105"
       >
-        Lihat rekomendasi
-        <ArrowRight className="h-4 w-4" />
+        Tanya AI Assistant
+        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
       </Link>
       <p className="mt-2.5 text-[11px] leading-snug text-ink-muted">{d.insights_source}</p>
     </Glass>
@@ -367,33 +390,39 @@ export const InsightsPanel = memo(function InsightsPanel({ d, delay, className }
 });
 
 export const ApprovalSummaryCard = memo(function ApprovalSummaryCard({ d, delay = 0.18 }: { d: Summary; delay?: number }) {
+  const hasPending = d.pending_approvals > 0;
   return (
-    <Glass delay={delay}>
-      <Head icon={ShieldCheck} title="Approval Center" hint="Human-in-the-Loop verification" />
-      <div className="mb-3.5 flex items-center justify-between gap-3 rounded-2xl border border-line/60 bg-canvas/65 p-3.5">
+    <Glass delay={delay} className={cn(hasPending && "border-orange/25 bg-gradient-to-br from-white via-white to-[#FFF7ED]")}>
+      <Head
+        icon={ShieldCheck}
+        title="Approval Center"
+        hint="Human-in-the-Loop verification"
+        iconTone={hasPending ? "bg-orange-soft text-orange" : "bg-success-soft text-success"}
+      />
+      <div className={cn("mb-3.5 flex items-center justify-between gap-3 rounded-2xl border p-3.5", hasPending ? "border-orange/20 bg-white/85" : "border-line/60 bg-canvas/65")}>
         <div>
           <p className="flex items-baseline gap-2">
-            <span className={cn("text-3xl font-bold tabular-nums", d.pending_approvals > 0 ? "text-orange" : "text-success")}>
+            <span className={cn("text-3xl font-bold tabular-nums", hasPending ? "text-orange" : "text-success")}>
               <AnimatedNumber value={d.pending_approvals} />
             </span>
             <span className="text-sm font-medium text-navy">
-              {d.pending_approvals > 0 ? "menunggu tindakan" : "antrean bersih"}
+              {hasPending ? "menunggu tindakan" : "antrean bersih"}
             </span>
           </p>
           <p className="mt-1 text-xs text-ink-muted">
-            {d.pending_approvals > 0 ? "Keputusan pengadaan AI menunggu persetujuan Anda." : "Semua usulan AI telah ditinjau."}
+            {hasPending ? "Keputusan pengadaan AI menunggu persetujuan Anda." : "Semua usulan AI telah ditinjau."}
           </p>
         </div>
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-sky-soft text-brand">
+        <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", hasPending ? "bg-orange-soft text-orange" : "bg-success-soft text-success")}>
           <FileCheck2 className="h-6 w-6" />
         </span>
       </div>
       <Link
         href="/approvals"
-        className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-medium text-navy shadow-sm transition hover:border-brand/40 hover:bg-sky-soft/45"
+        className="group inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 text-sm font-medium text-navy shadow-sm transition hover:border-brand/40 hover:bg-sky-soft/45"
       >
         Tinjau Persetujuan
-        <ArrowRight className="h-4 w-4" />
+        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
       </Link>
     </Glass>
   );

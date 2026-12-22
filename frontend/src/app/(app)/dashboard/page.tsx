@@ -63,7 +63,25 @@ export default function CommandCenter() {
     );
   }
   if (!d) {
-    return <div className="h-[640px] animate-pulse rounded-card bg-white/75" aria-busy="true" />;
+    return (
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]" aria-busy="true">
+        <div className="space-y-5">
+          <div className="h-14 w-72 animate-pulse rounded-2xl bg-white/75" />
+          <div className="h-[340px] animate-pulse rounded-card bg-white/80 shadow-soft" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((k) => (
+              <div key={k} className="h-24 animate-pulse rounded-card bg-white/80 shadow-soft" />
+            ))}
+          </div>
+          <div className="h-56 animate-pulse rounded-card bg-white/80 shadow-soft" />
+        </div>
+        <div className="space-y-5">
+          <div className="h-64 animate-pulse rounded-card bg-white/80 shadow-soft" />
+          <div className="h-56 animate-pulse rounded-card bg-white/80 shadow-soft" />
+          <div className="h-44 animate-pulse rounded-card bg-white/80 shadow-soft" />
+        </div>
+      </div>
+    );
   }
 
   const status = sim.selected ? (sim.arrived ? "Delivered" : sim.selected.status) : null;
@@ -77,7 +95,13 @@ export default function CommandCenter() {
           <div className="min-w-0 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h1 className="text-[24px] font-bold tracking-tight text-navy sm:text-[26px]">Command Center</h1>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-[24px] font-bold tracking-tight text-navy sm:text-[26px]">Command Center</h1>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-success/25 bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" />
+                    Aktif
+                  </span>
+                </div>
                 <p className="mt-0.5 text-sm text-ink-muted">
                   Pantau stok, pasokan, dan distribusi dalam satu tampilan. Data dimuat ulang otomatis tiap 30 detik.
                 </p>
@@ -102,12 +126,12 @@ export default function CommandCenter() {
             {/* Card Supply Chain Journey */}
             <section
               aria-label="Supply Chain Journey"
-              className="overflow-hidden rounded-card border border-line/70 bg-white p-5 shadow-soft"
+              className="overflow-hidden rounded-card border border-brand/15 bg-gradient-to-br from-white via-white to-[#F0F5FF] p-5 shadow-soft"
             >
               <div className="grid items-center gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
                 <div className="min-w-0 space-y-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-soft text-brand">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-indigo-600 text-white shadow-sm">
                       <Layers className="h-4 w-4" />
                     </span>
                     <h2 className="text-base font-semibold text-navy">Supply Chain Journey</h2>
@@ -122,7 +146,7 @@ export default function CommandCenter() {
                         if (!showSim) setShowSim(true);
                         if (sim.canMove) sim.toggle();
                       }}
-                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-brand px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-dark"
+                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-brand to-[#1d4ed8] px-3.5 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgba(37,99,235,0.55)] transition hover:brightness-105"
                     >
                       {sim.playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       {sim.playing ? "Jeda Simulasi" : "Lihat Simulasi"}
@@ -131,14 +155,14 @@ export default function CommandCenter() {
                       type="button"
                       onClick={() => setShowSim((v) => !v)}
                       aria-expanded={showSim}
-                      className="inline-flex h-9 items-center rounded-xl border border-line bg-canvas px-3 text-xs font-medium text-ink-muted transition hover:text-navy"
+                      className="inline-flex h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-medium text-ink-muted shadow-sm transition hover:border-brand/30 hover:text-navy"
                     >
                       {showSim ? "Ringkas" : "Kontrol"}
                     </button>
                   </div>
                 </div>
 
-                <div className="relative h-[220px] min-w-0 overflow-hidden rounded-2xl bg-[#F8FAFF] sm:h-[270px] lg:h-[290px]">
+                <div className="relative h-[220px] min-w-0 overflow-hidden rounded-2xl bg-[#F8FAFF] ring-1 ring-brand/10 sm:h-[270px] lg:h-[290px]">
                   <WarehouseScene shipments={shipments} progress={sim.progress} selectedId={sim.selectedId} />
                 </div>
               </div>
