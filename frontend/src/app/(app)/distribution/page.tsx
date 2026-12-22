@@ -1,6 +1,6 @@
 "use client";
 import { MotionConfig } from "framer-motion";
-import { AlertTriangle, Plus, Truck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, Package, Plus, Truck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { WarehouseScene } from "@/components/dashboard/warehouse-scene";
 import { TrackingCard } from "@/components/tracking/tracking-card";
@@ -8,7 +8,7 @@ import { TrackingTimeline } from "@/components/tracking/tracking-timeline";
 import { useTrackingSim } from "@/components/tracking/use-tracking-sim";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
+import { Empty, ErrorBlock, GlassCard, KpiCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
 import { api } from "@/lib/api";
 import { ShipList } from "@/lib/models";
 import { TrackingResponse } from "@/lib/types";
@@ -31,11 +31,17 @@ export default function DistributionPage() {
     <MotionConfig reducedMotion="user">
       <PageHeader title="Distribution" desc="Pantau pengiriman dengan komponen tracking yang sama seperti di Command Center."
         actions={<Button onClick={() => setForm({ order_id: "", courier: "", tracking: "", eta: "" })} disabled={!list.data?.orders_without_shipment.length}><Plus className="h-4 w-4" />Catat pengiriman</Button>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <KpiCard label="Total Pengiriman" value={list.data?.items.length} icon={Package} iconTone="bg-sky-soft text-brand" />
+        <KpiCard label="Dalam Perjalanan" value={list.data ? list.data.items.filter((x) => x.status === "In Transit").length : undefined} icon={Truck} iconTone="bg-sky-soft text-brand" />
+        <KpiCard label="Terlambat" value={list.data?.delayed.length} icon={Clock} iconTone={list.data?.delayed.length ? "bg-danger-soft text-danger" : "bg-sky-soft text-brand"} valueTone={list.data?.delayed.length ? "text-danger" : "text-navy"} />
+        <KpiCard label="Terkirim" value={list.data ? list.data.items.filter((x) => x.status === "Delivered").length : undefined} icon={CheckCircle2} iconTone="bg-success-soft text-success" valueTone="text-success" />
+      </div>
       {list.data && list.data.delayed.length > 0 && (
-        <div role="alert" className="mb-4 flex items-start gap-2 rounded-2xl bg-danger-soft p-3 text-sm text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div role="alert" className="mb-4 flex items-start gap-2 rounded-2xl border border-danger/20 bg-danger-soft p-3.5 text-sm text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{list.data.delayed.length} pengiriman berstatus Delayed: {list.data.delayed.map((d) => `${d.tracking_number ?? `#${d.id}`} (${d.customer_name})`).join(", ")}.</span></div>)}
       <div className="mb-5 grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="relative h-[340px] overflow-hidden rounded-card border border-white bg-white/50 shadow-soft sm:h-[420px]"><WarehouseScene shipments={shipments} progress={sim.progress} selectedId={sim.selectedId} /></div>
+        <GlassCard className="p-3 sm:p-4"><div className="relative h-[300px] overflow-hidden rounded-2xl bg-[#F8FAFF] sm:h-[390px]"><WarehouseScene shipments={shipments} progress={sim.progress} selectedId={sim.selectedId} /></div></GlassCard>
         <div className="space-y-4"><TrackingCard shipments={shipments} sim={sim} />
           <GlassCard><h2 className="mb-3 text-sm font-semibold">Shipment Detail Timeline <span className="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] text-warning">Demo Tracking</span></h2>
             {sim.selected && status ? <div className="space-y-3"><TrackingTimeline status={status} /><p className="text-xs text-ink-muted">{tr?.note}</p></div> : <p className="text-sm text-ink-muted">Pilih pengiriman untuk melihat timeline.</p>}</GlassCard></div>

@@ -1,19 +1,17 @@
 "use client";
 import { MotionConfig } from "framer-motion";
-import { Boxes, Eye, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlertTriangle, Boxes, CheckCircle2, Eye, Package, Pencil, Plus, Search, SlidersHorizontal, Trash2, Wallet, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AnimatedNumber } from "@/components/motion/animated-number";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
+import { Confirm, Empty, ErrorBlock, GlassCard, KpiCard, LoadingBlock, Modal, PageHeader, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
 import { useAuth } from "@/lib/auth";
 import { InventoryList, Product, ProductDetail } from "@/lib/models";
-import { rupiah } from "@/lib/types";
+import { rupiah, rupiahRingkas } from "@/lib/types";
 import { del, fmtDateTime, post, put, useApi } from "@/lib/use-api";
-import { cn } from "@/lib/utils";
 
-const EMPTY = { sku: "", name: "", category: "Bahan Baku", unit: "pcs", purchase_price: "0", selling_price: "0", minimum_stock: "0", quantity: "0" };
+const EMPTY = { sku: "", name: "", category: "Bahan Baku", unit: "pcs", purchase_price: "", selling_price: "", minimum_stock: "", quantity: "" };
 
 export default function InventoryPage() {
   const { me } = useAuth();
@@ -47,22 +45,24 @@ export default function InventoryPage() {
     <MotionConfig reducedMotion="user">
       <PageHeader title="Inventory" desc="Kelola produk, stok, dan riwayat pergerakan barang."
         actions={<Button onClick={() => setForm({ v: EMPTY })}><Plus className="h-4 w-4" />Tambah produk</Button>} />
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-5">
-        {[["Total Produk", s?.total_products, ""], ["SKU Tersedia", s?.skus_in_stock, "text-success"], ["Stok Rendah", s?.low_stock, "text-orange"], ["Habis", s?.out_of_stock, "text-danger"]].map(([l, v, t]) => (
-          <GlassCard key={String(l)}><p className="text-xs text-ink-muted">{l}</p><p className={cn("text-2xl font-semibold", String(t))}>{v === undefined ? "-" : <AnimatedNumber value={Number(v)} />}</p></GlassCard>))}
-        <GlassCard className="col-span-2 md:col-span-1"><p className="text-xs text-ink-muted">Nilai Inventori</p><p className="text-xl font-semibold">{s ? rupiah(s.inventory_value) : "-"}</p></GlassCard>
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <KpiCard label="Total Produk" value={s?.total_products} icon={Package} iconTone="bg-sky-soft text-brand" />
+        <KpiCard label="SKU Tersedia" value={s?.skus_in_stock} icon={CheckCircle2} iconTone="bg-success-soft text-success" valueTone="text-success" />
+        <KpiCard label="Stok Rendah" value={s?.low_stock} icon={AlertTriangle} iconTone="bg-orange-soft text-orange" valueTone="text-orange" />
+        <KpiCard label="Habis" value={s?.out_of_stock} icon={XCircle} iconTone="bg-danger-soft text-danger" valueTone="text-danger" />
+        <KpiCard label="Nilai Inventori" formattedValue={s ? rupiahRingkas(s.inventory_value) : "-"} hint={s ? rupiah(s.inventory_value) : undefined} icon={Wallet} iconTone="bg-sky-soft text-brand" className="col-span-2 md:col-span-1" />
       </div>
 
       <GlassCard className="mb-5">
-        <div className="mb-3 grid gap-2 md:grid-cols-[1fr_180px_180px_180px]">
+        <div className="mb-4 grid gap-2.5 md:grid-cols-[1fr_180px_180px_190px]">
           <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-ink-muted" />
             <input aria-label="Cari produk" placeholder="Cari nama atau SKU..." value={q.search} onChange={(e) => setQ({ ...q, search: e.target.value })}
-              className="h-10 w-full rounded-control border border-line bg-white pl-9 pr-3 text-sm" /></div>
-          <select aria-label="Filter kategori" value={q.category} onChange={(e) => setQ({ ...q, category: e.target.value })} className="h-10 rounded-control border border-line bg-white px-3 text-sm">
+              className="h-10 w-full rounded-control border border-line bg-white pl-9 pr-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>
+          <select aria-label="Filter kategori" value={q.category} onChange={(e) => setQ({ ...q, category: e.target.value })} className="h-10 rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10">
             <option value="">Semua kategori</option>{data?.categories.map((c) => <option key={c}>{c}</option>)}</select>
-          <select aria-label="Filter status" value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })} className="h-10 rounded-control border border-line bg-white px-3 text-sm">
+          <select aria-label="Filter status" value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })} className="h-10 rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10">
             <option value="">Semua status</option>{["In Stock", "Low Stock", "Out of Stock", "Overstock"].map((c) => <option key={c}>{c}</option>)}</select>
-          <div className="flex gap-2"><select aria-label="Urutkan" value={q.sort} onChange={(e) => setQ({ ...q, sort: e.target.value })} className="h-10 min-w-0 flex-1 rounded-control border border-line bg-white px-3 text-sm">
+          <div className="flex gap-2"><select aria-label="Urutkan" value={q.sort} onChange={(e) => setQ({ ...q, sort: e.target.value })} className="h-10 min-w-0 flex-1 rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10">
             <option value="name">Nama</option><option value="quantity">Stok</option><option value="status">Status</option><option value="category">Kategori</option></select>
             <Button variant="secondary" size="icon" aria-label="Balik urutan" onClick={() => setQ({ ...q, dir: q.dir === "asc" ? "desc" : "asc" })}><SlidersHorizontal className="h-4 w-4" /></Button></div>
         </div>
@@ -71,8 +71,8 @@ export default function InventoryPage() {
         ) : (
           <Table><thead><tr><Th>Produk</Th><Th>SKU</Th><Th>Kategori</Th><Th>Stok</Th><Th>Minimum</Th><Th>Status</Th><Th className="text-right">Aksi</Th></tr></thead>
             <tbody>{data!.items.map((p) => (
-              <tr key={p.id}><Td className="font-medium">{p.name}</Td><Td>{p.sku}</Td><Td>{p.category}</Td>
-                <Td>{p.quantity} {p.unit}</Td><Td>{p.minimum_stock} {p.unit}</Td><Td><StatusBadge s={p.status} /></Td>
+              <tr key={p.id} className="hover:bg-sky-soft/30"><Td className="font-medium text-navy">{p.name}</Td><Td className="font-mono text-xs text-ink-muted">{p.sku}</Td><Td>{p.category}</Td>
+                <Td className="tabular-nums">{p.quantity} {p.unit}</Td><Td className="tabular-nums">{p.minimum_stock} {p.unit}</Td><Td><StatusBadge s={p.status} /></Td>
                 <Td><div className="flex justify-end gap-1">
                   <Button variant="ghost" size="sm" aria-label={`Detail ${p.name}`} onClick={() => setDetail(p.id)}><Eye className="h-4 w-4" /></Button>
                   <Button variant="ghost" size="sm" onClick={() => { setAdjust(p); setAdj({ delta: "", reason: "" }); }}>Stok</Button>
@@ -93,9 +93,9 @@ export default function InventoryPage() {
         {form && <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><Field label="SKU" value={form.v.sku} onChange={set("sku")} /><Field label="Nama produk" value={form.v.name} onChange={set("name")} /></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Kategori" value={form.v.category} onChange={set("category")} /><Field label="Satuan" value={form.v.unit} onChange={set("unit")} /></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Harga beli (Rp)" inputMode="decimal" value={form.v.purchase_price} onChange={set("purchase_price")} /><Field label="Harga jual (Rp)" inputMode="decimal" value={form.v.selling_price} onChange={set("selling_price")} /></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Stok minimum" inputMode="numeric" value={form.v.minimum_stock} onChange={set("minimum_stock")} />
-            {!form.id && <Field label="Stok awal" inputMode="numeric" value={form.v.quantity} onChange={set("quantity")} />}</div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Harga beli (Rp)" inputMode="decimal" placeholder="0" value={form.v.purchase_price} onChange={set("purchase_price")} /><Field label="Harga jual (Rp)" inputMode="decimal" placeholder="0" value={form.v.selling_price} onChange={set("selling_price")} /></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Stok minimum" inputMode="numeric" placeholder="0" value={form.v.minimum_stock} onChange={set("minimum_stock")} />
+            {!form.id && <Field label="Stok awal" inputMode="numeric" placeholder="0" value={form.v.quantity} onChange={set("quantity")} />}</div>
           {form.id && <p className="text-xs text-ink-muted">Untuk mengubah jumlah stok, gunakan tombol &quot;Stok&quot; agar tercatat di riwayat.</p>}
           <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button onClick={save} disabled={busy || !form.v.sku.trim() || !form.v.name.trim()}>{busy ? "Menyimpan..." : "Simpan"}</Button></div></div>}
       </Modal>

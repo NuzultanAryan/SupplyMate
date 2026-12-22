@@ -18,6 +18,8 @@ export type ShipList = { items: Shipment[]; statuses: string[]; orders_without_s
 export type ApprovalItem = { product_id: number; product_name: string; unit: string; quantity: number; unit_price: number };
 export type Approval = { id: number; action_type: string; status: string; requested_by: string; reasoning: string | null; session_id: number | null;
   approved_by: string | null; approved_at: string | null; executed_at: string | null; created_at: string;
-  payload: { procurement_id: number; supplier_name: string; items: ApprovalItem[]; estimated_cost: number; expected_impact: string; edited_by?: string };
-  execution_result: { procurement_id?: number; new_status?: string; error?: string; rejected_reason?: string; verification?: { verified: boolean; checks: { check: string; ok: boolean }[] } } | null };
+  payload: { procurement_id?: number; supplier_name?: string; items?: ApprovalItem[]; estimated_cost?: number; expected_impact: string; edited_by?: string;
+    product_id?: number; product_name?: string; unit?: string; current_minimum?: number; recommended_minimum?: number };
+  execution_result: { procurement_id?: number; new_status?: string; product_id?: number; product_name?: string; old_minimum?: number; new_minimum?: number;
+    error?: string; rejected_reason?: string; verification?: { verified: boolean; checks: { check: string; ok: boolean }[] } } | null };
 export type ApprovalList = { items: Approval[]; can_approve: boolean; pending_count: number };

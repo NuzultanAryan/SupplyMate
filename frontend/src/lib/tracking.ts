@@ -1,11 +1,11 @@
 import { ShipmentStatus } from "./types";
 
 export type Pt = [number, number];
-// Rute di koordinat dunia scene (x kanan-bawah, y kiri-bawah). Titik awal = dock gudang.
+// Rute di koordinat dunia scene (x kanan-bawah, y kiri-bawah). Titik awal = loading dock gudang, titik akhir = Toko Pelanggan.
 export const ROUTES: Pt[][] = [
-  [[7.1, 9.7], [20.1, 9.7], [20.1, 14.8]],
-  [[7.1, 9.7], [20.1, 9.7], [20.1, 1.2]],
-  [[7.1, 9.7], [7.1, 15.2]],
+  [[3.8, 3.2], [9.2, 3.2], [9.2, -5.8], [10.5, -5.8]],
+  [[3.8, 3.2], [3.8, 5.0], [10.2, 5.0], [10.2, -5.8], [10.5, -5.8]],
+  [[3.8, 3.2], [8.2, 3.2], [8.2, -5.8], [10.5, -5.8]],
 ];
 
 export function walk(route: Pt[], t: number) {

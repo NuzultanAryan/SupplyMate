@@ -26,15 +26,15 @@ export default function SettingsPage() {
       <PageHeader title="Settings" desc="Profil bisnis dan anggota tim. Hak akses: owner dan manager boleh menyetujui; staf hanya melihat dan mengelola operasional harian." />
       {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : data && b && (
         <div className="grid gap-5 lg:grid-cols-2">
-          <GlassCard className="space-y-3"><h2 className="text-base font-semibold">Profil Bisnis</h2>
+          <GlassCard className="space-y-4"><h2 className="text-base font-semibold text-navy">Profil Bisnis</h2>
             {data.business.is_demo && <Badge tone="amber">Data simulasi (demo)</Badge>}
             <Field label="Nama bisnis" value={b.business_name} disabled={role === "staff"} onChange={(e) => setBiz({ ...b, business_name: e.target.value })} />
             <Field label="Alamat" value={b.address} disabled={role === "staff"} onChange={(e) => setBiz({ ...b, address: e.target.value })} />
             {role !== "staff" ? <div className="flex justify-end"><Button disabled={busy || b.business_name.trim().length < 2 || !biz} onClick={async () => { if (await run(() => put("/api/settings/business", { business_name: b.business_name.trim(), business_type: data.business.business_type, address: b.address.trim() || null }), "Profil bisnis disimpan.")) setBiz(null); }}>Simpan</Button></div> : <p className="text-xs text-ink-muted">Hanya owner atau manager yang dapat mengubah profil.</p>}</GlassCard>
-          <GlassCard className="space-y-3"><div className="flex items-center justify-between"><h2 className="text-base font-semibold">Anggota Tim</h2>
+          <GlassCard className="space-y-4"><div className="flex items-center justify-between"><h2 className="text-base font-semibold text-navy">Anggota Tim</h2>
             {role === "owner" && <Button size="sm" onClick={() => setMember({ name: "", email: "", password: "", role: "staff" })}><UserPlus className="h-4 w-4" />Tambah</Button>}</div>
-            <ul className="divide-y divide-line">{data.members.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-2 py-2.5 text-sm"><div className="min-w-0"><p className="truncate font-medium">{m.name}{m.id === data.me && " (Anda)"}</p><p className="truncate text-xs text-ink-muted">{m.email}</p></div>
+            <ul className="space-y-2">{data.members.map((m) => (
+              <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line/60 bg-canvas/60 px-3.5 py-2.5 text-sm"><div className="min-w-0"><p className="truncate font-medium text-navy">{m.name}{m.id === data.me && " (Anda)"}</p><p className="truncate text-xs text-ink-muted">{m.email}</p></div>
                 <div className="flex items-center gap-2"><Badge tone={m.role === "staff" ? "gray" : "blue"}>{ROLE_LABEL[m.role]}</Badge>
                   {role === "owner" && m.id !== data.me && <Button variant="ghost" size="sm" aria-label={`Hapus ${m.name}`} onClick={() => setRm(m)}><Trash2 className="h-4 w-4 text-danger" /></Button>}</div></li>))}</ul></GlassCard>
         </div>)}

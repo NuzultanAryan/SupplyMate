@@ -32,7 +32,7 @@ export default function RegisterPage() {
         {error && <p role="alert" className="rounded-control bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Memproses..." : "Buat akun"}</Button>
       </form>
-      <p className="text-sm text-ink-muted">Sudah punya akun? <Link href="/login" className="font-medium text-brand">Masuk</Link></p>
+      <p className="text-center text-sm text-ink-muted">Sudah punya akun? <Link href="/login" className="font-semibold text-brand hover:text-brand-dark hover:underline">Masuk</Link></p>
     </AuthShell>
   );
 }

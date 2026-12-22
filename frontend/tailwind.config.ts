@@ -21,7 +21,7 @@ const config: Config = {
       },
       borderRadius: { card: "20px", control: "12px" },
       boxShadow: { soft: "0 12px 32px -14px rgba(37,99,235,0.22), 0 2px 6px -2px rgba(23,37,84,0.06)" },
-      fontFamily: { sans: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
+      fontFamily: { sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "sans-serif"] },
     },
   },
   plugins: [],
