@@ -50,10 +50,26 @@ export default function DistributionPage() {
       <GlassCard>
         <h2 className="mb-3 text-base font-semibold">Daftar & Riwayat Pengiriman</h2>
         {list.loading ? <LoadingBlock /> : list.error ? <ErrorBlock text={list.error} retry={list.reload} /> : list.data!.items.length === 0 ? <Empty icon={Truck} title="Belum ada pengiriman" text="Pengiriman dibuat otomatis saat pesanan menjadi Ready to Ship, atau catat manual." /> : (
-          <Table><thead><tr><Th>Resi</Th><Th>Pesanan</Th><Th>Tujuan</Th><Th>Kurir</Th><Th>Estimasi tiba</Th><Th>Status</Th><Th>Ubah status</Th></tr></thead>
+          <Table><thead><tr><Th>Resi</Th><Th>Pesanan</Th><Th>Tujuan</Th><Th>Kurir</Th><Th>Estimasi tiba</Th><Th>Status</Th><Th>Ubah status</Th><Th className="text-right">Aksi cepat</Th></tr></thead>
             <tbody>{list.data!.items.map((s) => (
-              <tr key={s.id}><Td className="font-medium">{s.tracking_number ?? `#${s.id}`}</Td><Td>#{s.order_id}</Td><Td>{s.customer_name}</Td><Td>{s.courier ?? "-"}</Td><Td>{fmtDateTime(s.estimated_delivery)}</Td><Td><StatusBadge s={s.status} /></Td>
-                <Td><select aria-label={`Status pengiriman ${s.id}`} value={s.status} disabled={busy} onChange={(e) => run(() => put(`/api/shipments/${s.id}`, { status: e.target.value }), "Status pengiriman diperbarui.")} className="h-9 rounded-xl border border-line bg-white px-2 text-xs">{list.data!.statuses.map((x) => <option key={x}>{x}</option>)}</select></Td></tr>))}</tbody></Table>)}
+              <tr
+                key={s.id}
+                onClick={() => sim.select(s.id)}
+                className={sim.selectedId === s.id ? "cursor-pointer bg-sky-soft/55" : "cursor-pointer hover:bg-sky-soft/25"}
+              >
+                <Td className="font-semibold text-navy">{s.tracking_number ?? `#${s.id}`}</Td><Td>#{s.order_id}</Td><Td>{s.customer_name}</Td><Td>{s.courier ?? "-"}</Td><Td>{fmtDateTime(s.estimated_delivery)}</Td><Td><StatusBadge s={s.status} /></Td>
+                <Td><div onClick={(e) => e.stopPropagation()}><select aria-label={`Status pengiriman ${s.id}`} value={s.status} disabled={busy} onChange={(e) => run(() => put(`/api/shipments/${s.id}`, { status: e.target.value }), "Status pengiriman diperbarui.")} className="h-9 rounded-xl border border-line bg-white px-2 text-xs">{list.data!.statuses.map((x) => <option key={x}>{x}</option>)}</select></div></Td>
+                <Td className="text-right"><div onClick={(e) => e.stopPropagation()}>
+                  {s.status !== "Delivered" ? (
+                    <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => put(`/api/shipments/${s.id}`, { status: "Delivered" }), `Pengiriman ${s.tracking_number ?? `#${s.id}`} selesai diterima.`)}>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success" />
+                      Terkirim
+                    </Button>
+                  ) : (
+                    <span className="text-xs font-medium text-success">Selesai</span>
+                  )}
+                </div></Td>
+              </tr>))}</tbody></Table>)}
       </GlassCard>
 
       <Modal open={!!form} onClose={() => setForm(null)} title="Catat pengiriman">

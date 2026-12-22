@@ -15,11 +15,16 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(1100px 560px at 8% -6%, #E4EAFF 0%, transparent 60%),
-      radial-gradient(900px 500px at 100% 0%, #E8EEFF 0%, transparent 55%),
+      radial-gradient(1100px 560px at 8% -6%, #DCE5FF 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #E6ECFF 0%, transparent 55%),
+      radial-gradient(700px 420px at 50% 100%, #EAF6FF 0%, transparent 60%),
       #F4F6FD;
   }
   :focus-visible { @apply outline-2 outline-offset-2 outline-brand; outline-style: solid; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 }
 
 @media (prefers-reduced-motion: reduce) {

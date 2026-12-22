@@ -1,6 +1,6 @@
 "use client";
 import { MotionConfig } from "framer-motion";
-import { Trash2, UserPlus } from "lucide-react";
+import { Check, ShieldCheck, Trash2, UserPlus, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -33,10 +33,43 @@ export default function SettingsPage() {
             {role !== "staff" ? <div className="flex justify-end"><Button disabled={busy || b.business_name.trim().length < 2 || !biz} onClick={async () => { if (await run(() => put("/api/settings/business", { business_name: b.business_name.trim(), business_type: data.business.business_type, address: b.address.trim() || null }), "Profil bisnis disimpan.")) setBiz(null); }}>Simpan</Button></div> : <p className="text-xs text-ink-muted">Hanya owner atau manager yang dapat mengubah profil.</p>}</GlassCard>
           <GlassCard className="space-y-4"><div className="flex items-center justify-between"><h2 className="text-base font-semibold text-navy">Anggota Tim</h2>
             {role === "owner" && <Button size="sm" onClick={() => setMember({ name: "", email: "", password: "", role: "staff" })}><UserPlus className="h-4 w-4" />Tambah</Button>}</div>
-            <ul className="space-y-2">{data.members.map((m) => (
-              <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl border border-line/60 bg-canvas/60 px-3.5 py-2.5 text-sm"><div className="min-w-0"><p className="truncate font-medium text-navy">{m.name}{m.id === data.me && " (Anda)"}</p><p className="truncate text-xs text-ink-muted">{m.email}</p></div>
+            <ul className="space-y-2">{data.members.map((m) => {
+              const ini = m.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+              const avTone = m.role === "owner" ? "from-navy to-brand text-white" : m.role === "manager" ? "from-brand to-sky-500 text-white" : "from-slate-200 to-slate-300 text-slate-700";
+              return (
+              <li key={m.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line/60 bg-canvas/60 px-3.5 py-2.5 text-sm transition hover:border-brand/25">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-xs font-semibold ${avTone}`}>{ini}</span>
+                  <div className="min-w-0"><p className="truncate font-medium text-navy">{m.name}{m.id === data.me && " (Anda)"}</p><p className="truncate text-xs text-ink-muted">{m.email}</p></div>
+                </div>
                 <div className="flex items-center gap-2"><Badge tone={m.role === "staff" ? "gray" : "blue"}>{ROLE_LABEL[m.role]}</Badge>
-                  {role === "owner" && m.id !== data.me && <Button variant="ghost" size="sm" aria-label={`Hapus ${m.name}`} onClick={() => setRm(m)}><Trash2 className="h-4 w-4 text-danger" /></Button>}</div></li>))}</ul></GlassCard>
+                  {role === "owner" && m.id !== data.me && <Button variant="ghost" size="sm" aria-label={`Hapus ${m.name}`} onClick={() => setRm(m)}><Trash2 className="h-4 w-4 text-danger" /></Button>}</div></li>); })}</ul></GlassCard>
+          <GlassCard className="space-y-3 lg:col-span-2">
+            <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-xl bg-sky-soft text-brand"><ShieldCheck className="h-4 w-4" /></span><div><h2 className="text-base font-semibold text-navy">Matriks Hak Akses (RBAC)</h2><p className="text-xs text-ink-muted">Ditegakkan langsung di backend FastAPI pada setiap endpoint.</p></div></div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-sm">
+                <thead><tr className="border-b border-line text-left text-xs text-ink-muted"><th className="py-2 pr-4">Kemampuan</th><th className="px-3 py-2 text-center">Owner</th><th className="px-3 py-2 text-center">Manager</th><th className="px-3 py-2 text-center">Staf</th></tr></thead>
+                <tbody className="divide-y divide-line/60">
+                  {[
+                    ["Lihat dashboard, stok, pesanan & pengiriman", true, true, true],
+                    ["Tambah/edit produk, pesanan & pengiriman", true, true, true],
+                    ["Approve / Edit / Reject usulan AI (Approval Center)", true, true, false],
+                    ["Ubah profil bisnis", true, true, false],
+                    ["Tambah / hapus anggota tim", true, false, false],
+                  ].map(([label, o, m, s]) => (
+                    <tr key={String(label)}>
+                      <td className="py-2.5 pr-4 text-ink">{label}</td>
+                      {[o, m, s].map((ok, i) => (
+                        <td key={i} className="px-3 py-2.5 text-center">
+                          {ok ? <Check className="mx-auto h-4 w-4 text-success" /> : <X className="mx-auto h-4 w-4 text-line" />}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </GlassCard>
         </div>)}
       <Modal open={!!member} onClose={() => setMember(null)} title="Tambah anggota tim">
         {member && <div className="space-y-3"><Field label="Nama" value={member.name} onChange={(e) => setMember({ ...member, name: e.target.value })} /><Field label="Email" type="email" value={member.email} onChange={(e) => setMember({ ...member, email: e.target.value })} />
