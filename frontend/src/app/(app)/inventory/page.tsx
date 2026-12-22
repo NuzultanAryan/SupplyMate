@@ -11,7 +11,7 @@ import { InventoryList, Product, ProductDetail } from "@/lib/models";
 import { rupiah, rupiahRingkas } from "@/lib/types";
 import { del, fmtDateTime, post, put, useApi } from "@/lib/use-api";
 
-const EMPTY = { sku: "", name: "", category: "Bahan Baku", unit: "pcs", purchase_price: "0", selling_price: "0", minimum_stock: "0", quantity: "0" };
+const EMPTY = { sku: "", name: "", category: "Bahan Baku", unit: "pcs", purchase_price: "", selling_price: "", minimum_stock: "", quantity: "" };
 
 export default function InventoryPage() {
   const { me } = useAuth();
@@ -93,9 +93,9 @@ export default function InventoryPage() {
         {form && <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><Field label="SKU" value={form.v.sku} onChange={set("sku")} /><Field label="Nama produk" value={form.v.name} onChange={set("name")} /></div>
           <div className="grid grid-cols-2 gap-3"><Field label="Kategori" value={form.v.category} onChange={set("category")} /><Field label="Satuan" value={form.v.unit} onChange={set("unit")} /></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Harga beli (Rp)" inputMode="decimal" value={form.v.purchase_price} onChange={set("purchase_price")} /><Field label="Harga jual (Rp)" inputMode="decimal" value={form.v.selling_price} onChange={set("selling_price")} /></div>
-          <div className="grid grid-cols-2 gap-3"><Field label="Stok minimum" inputMode="numeric" value={form.v.minimum_stock} onChange={set("minimum_stock")} />
-            {!form.id && <Field label="Stok awal" inputMode="numeric" value={form.v.quantity} onChange={set("quantity")} />}</div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Harga beli (Rp)" inputMode="decimal" placeholder="0" value={form.v.purchase_price} onChange={set("purchase_price")} /><Field label="Harga jual (Rp)" inputMode="decimal" placeholder="0" value={form.v.selling_price} onChange={set("selling_price")} /></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Stok minimum" inputMode="numeric" placeholder="0" value={form.v.minimum_stock} onChange={set("minimum_stock")} />
+            {!form.id && <Field label="Stok awal" inputMode="numeric" placeholder="0" value={form.v.quantity} onChange={set("quantity")} />}</div>
           {form.id && <p className="text-xs text-ink-muted">Untuk mengubah jumlah stok, gunakan tombol &quot;Stok&quot; agar tercatat di riwayat.</p>}
           <div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setForm(null)}>Batal</Button><Button onClick={save} disabled={busy || !form.v.sku.trim() || !form.v.name.trim()}>{busy ? "Menyimpan..." : "Simpan"}</Button></div></div>}
       </Modal>

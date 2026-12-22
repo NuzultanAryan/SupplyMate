@@ -62,17 +62,35 @@ def execute_approved_action(db: Session, req: ApprovalRequest):
         raise HTTPException(409, "Tindakan tidak berstatus approved atau sudah pernah dieksekusi.")
     db.commit(); db.refresh(req)
     try:
-        if req.action_type != "confirm_purchase_order":
+        if req.action_type == "confirm_purchase_order":
+            proc = _revalidate(db, req)
+            proc.items.clear(); total = 0.0
+            for it in req.action_payload["items"]:
+                proc.items.append(ProcurementItem(product_id=it["product_id"], quantity=int(it["quantity"]), unit_price=it["unit_price"]))
+                total += int(it["quantity"]) * float(it["unit_price"])
+            proc.total_cost = total
+            proc.status = "Ordered"
+            req.status, req.executed_at = "executed", utcnow()
+            req.execution_result = {"procurement_id": proc.id, "new_status": "Ordered", "total_cost": total}
+        elif req.action_type == "update_minimum_stock":
+            p = req.action_payload or {}
+            prod = db.get(Product, p.get("product_id"))
+            if not prod or prod.business_id != req.business_id:
+                raise ToolError("Produk tidak ditemukan.")
+            new_min = int(p.get("recommended_minimum", -1))
+            if new_min < 0:
+                raise ToolError("Batas stok minimum tidak valid.")
+            old_min = prod.minimum_stock
+            prod.minimum_stock = new_min
+            req.status, req.executed_at = "executed", utcnow()
+            req.execution_result = {
+                "product_id": prod.id,
+                "product_name": prod.name,
+                "old_minimum": old_min,
+                "new_minimum": new_min,
+            }
+        else:
             raise ToolError(f"Jenis tindakan {req.action_type} tidak dikenal.")
-        proc = _revalidate(db, req)
-        proc.items.clear(); total = 0.0
-        for it in req.action_payload["items"]:
-            proc.items.append(ProcurementItem(product_id=it["product_id"], quantity=int(it["quantity"]), unit_price=it["unit_price"]))
-            total += int(it["quantity"]) * float(it["unit_price"])
-        proc.total_cost = total
-        proc.status = "Ordered"
-        req.status, req.executed_at = "executed", utcnow()
-        req.execution_result = {"procurement_id": proc.id, "new_status": "Ordered", "total_cost": total}
         db.commit()
         _log(db, req, "execute_approved_action", {"approval_id": req.id}, req.execution_result, "success")
     except Exception as e:  # gagal: tercatat, tidak dijalankan ulang otomatis
@@ -88,14 +106,19 @@ def verify_execution(db: Session, req: ApprovalRequest):
     if req.status != "executed":
         return
     db.refresh(req)
-    proc = db.get(Procurement, req.action_payload["procurement_id"])
     checks = []
-    checks.append({"check": "Status pengadaan = Ordered", "ok": bool(proc and proc.status == "Ordered")})
-    exp = sum(int(i["quantity"]) * float(i["unit_price"]) for i in req.action_payload["items"])
-    checks.append({"check": "Total biaya cocok dengan item yang disetujui", "ok": bool(proc and abs(f(proc.total_cost) - exp) < 0.01)})
-    got = {i.product_id: i.quantity for i in proc.items} if proc else {}
-    checks.append({"check": "Jumlah item cocok dengan yang disetujui",
-                   "ok": got == {i["product_id"]: int(i["quantity"]) for i in req.action_payload["items"]}})
+    if req.action_type == "confirm_purchase_order":
+        proc = db.get(Procurement, req.action_payload["procurement_id"])
+        checks.append({"check": "Status pengadaan = Ordered", "ok": bool(proc and proc.status == "Ordered")})
+        exp = sum(int(i["quantity"]) * float(i["unit_price"]) for i in req.action_payload["items"])
+        checks.append({"check": "Total biaya cocok dengan item yang disetujui", "ok": bool(proc and abs(f(proc.total_cost) - exp) < 0.01)})
+        got = {i.product_id: i.quantity for i in proc.items} if proc else {}
+        checks.append({"check": "Jumlah item cocok dengan yang disetujui",
+                       "ok": got == {i["product_id"]: int(i["quantity"]) for i in req.action_payload["items"]}})
+    elif req.action_type == "update_minimum_stock":
+        prod = db.get(Product, req.action_payload.get("product_id"))
+        exp_min = int(req.action_payload.get("recommended_minimum", -1))
+        checks.append({"check": f"Stok minimum produk = {exp_min}", "ok": bool(prod and prod.minimum_stock == exp_min)})
     checks.append({"check": "Identitas dan waktu persetujuan tercatat", "ok": bool(req.approved_by and req.approved_at)})
     result = dict(req.execution_result or {})
     result["verification"] = {"verified": all(c["ok"] for c in checks), "checks": checks}
@@ -118,10 +141,21 @@ def reject_action(db: Session, req: ApprovalRequest, user: User, reason: str | N
     _log(db, req, "reject_action", {"approval_id": req.id, "rejected_by": user.name}, {"status": "rejected"}, "success")
 
 
-def edit_action(db: Session, req: ApprovalRequest, user: User, items: list[dict]):
+def edit_action(db: Session, req: ApprovalRequest, user: User, items: list[dict] | None = None, recommended_minimum: int | None = None):
     if req.status != "pending":
         raise HTTPException(409, "Hanya permintaan pending yang bisa diedit.")
     payload = dict(req.action_payload)
+    if req.action_type == "update_minimum_stock":
+        if recommended_minimum is None or int(recommended_minimum) < 0:
+            raise HTTPException(422, "Batas stok minimum tidak valid.")
+        payload.setdefault("original_minimum", payload.get("recommended_minimum"))
+        payload.update(recommended_minimum=int(recommended_minimum), edited_by=user.name, edited_at=utcnow().isoformat())
+        req.action_payload = payload
+        db.commit(); db.refresh(req)
+        _log(db, req, "edit_action", {"approval_id": req.id, "edited_by": user.name}, {"recommended_minimum": int(recommended_minimum)}, "success")
+        return
+    if not items:
+        raise HTTPException(422, "Minimal satu item.")
     by_id = {i["product_id"]: i for i in payload["items"]}
     new, total = [], 0.0
     for it in items:

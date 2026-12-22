@@ -18,7 +18,8 @@ class EditItem(BaseModel):
 
 
 class EditIn(BaseModel):
-    items: list[EditItem] = Field(min_length=1)
+    items: list[EditItem] | None = None
+    recommended_minimum: int | None = Field(default=None, ge=0, le=1_000_000)
 
 
 class RejectIn(BaseModel):
@@ -56,5 +57,11 @@ def reject(rid: int, body: RejectIn | None = None, ctx: Ctx = Depends(require_ap
 @router.put("/{rid}/edit")
 def edit(rid: int, body: EditIn, ctx: Ctx = Depends(require_approver), db: Session = Depends(get_db)):
     r = _get(db, ctx, rid)
-    edit_action(db, r, ctx.user, [i.model_dump() for i in body.items])
+    edit_action(
+        db,
+        r,
+        ctx.user,
+        [i.model_dump() for i in body.items] if body.items else None,
+        body.recommended_minimum,
+    )
     return serialize(db, r)

@@ -92,15 +92,17 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", k);
     ref.current?.focus();
     return () => document.removeEventListener("keydown", k);
-  }, [open, onClose]);
+  }, [open]);
   return (
     <AnimatePresence>
       {open && (

@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { Layers, Pause, Play, RefreshCw } from "lucide-react";
+import { ArrowRight, Layers, PackagePlus, Pause, Play, RefreshCw, Sparkles, Users } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertsPanel,
@@ -173,6 +174,34 @@ export default function CommandCenter() {
             <ApprovalSummaryCard d={d} delay={0.18} />
           </div>
         </div>
+
+        {d.total_products === 0 && d.supplier_count === 0 && (
+          <Glass className="border-brand/20 bg-gradient-to-r from-sky-soft/90 via-white/90 to-white/90">
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                  <Sparkles className="h-3 w-3" />
+                  Ruang Kerja Baru Siap Digunakan
+                </span>
+                <h2 className="text-base font-semibold text-navy">Mulai kelola rantai pasok bisnis Anda</h2>
+                <p className="text-xs leading-relaxed text-ink-muted">
+                  Belum ada produk maupun supplier yang tercatat. Tambahkan produk pertama Anda di <b>Inventory</b> lalu hubungkan dengan <b>Suppliers</b> agar stok, pesanan, dan analisis AI mulai bekerja.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Link href="/inventory" className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-dark">
+                  <PackagePlus className="h-4 w-4" />
+                  Tambah Produk Pertama
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+                <Link href="/suppliers" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-white px-4 text-xs font-semibold text-navy transition hover:bg-sky-soft">
+                  <Users className="h-4 w-4" />
+                  Tambah Supplier
+                </Link>
+              </div>
+            </div>
+          </Glass>
+        )}
 
         {/* Bagian Operational Overview (4 kolom desktop, 2 kolom tablet, 1 kolom mobile) */}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

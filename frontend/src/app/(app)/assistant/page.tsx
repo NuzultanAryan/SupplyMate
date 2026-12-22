@@ -138,8 +138,11 @@ export default function AssistantPage() {
             {notice && <p className="rounded-2xl bg-warning-soft p-3 text-xs text-warning">{notice}</p>}
             {error && <ErrorBlock text={error} />}
             {approvals.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">Rencana tindakan</h3>{approvals.map((a) => (
-              <div key={a.id} className="rounded-2xl border border-line bg-white p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><b>PO ke {a.payload.supplier_name}</b><StatusBadge s={a.status} /></div>
-                <p className="mt-1 text-xs text-ink-muted">{a.payload.items.map((i) => `${i.product_name} ×${i.quantity} ${i.unit}`).join(", ")} · {rupiah(a.payload.estimated_cost)}</p>
+              <div key={a.id} className="rounded-2xl border border-line bg-white p-3 text-sm"><div className="flex flex-wrap items-center justify-between gap-2">
+                <b>{a.action_type === "update_minimum_stock" ? `Ubah Minimum: ${a.payload.product_name}` : `PO ke ${a.payload.supplier_name}`}</b><StatusBadge s={a.status} /></div>
+                <p className="mt-1 text-xs text-ink-muted">{a.action_type === "update_minimum_stock"
+                  ? `${a.payload.current_minimum} -> ${a.payload.recommended_minimum} ${a.payload.unit}`
+                  : `${(a.payload.items ?? []).map((i) => `${i.product_name} ×${i.quantity} ${i.unit}`).join(", ")} · ${rupiah(a.payload.estimated_cost ?? 0)}`}</p>
                 {a.status === "pending" && <Link href="/approvals" className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand">Tinjau di Approval Center<ChevronRight className="h-3 w-3" /></Link>}</div>))}</div>}
             <div ref={endRef} />
           </div>

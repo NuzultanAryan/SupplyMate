@@ -332,6 +332,45 @@ def create_purchase_order(db, bid, a, c):
             "summary": f"Pengadaan #{proc.id} ke {sup.name} menunggu persetujuan (Approval #{req.id})"}
 
 
+def propose_minimum_stock_update(db, bid, a, c):
+    pid = a.get("product_id")
+    rec_min = a.get("recommended_minimum")
+    prod = db.get(Product, int(pid)) if pid is not None else None
+    if not prod or prod.business_id != bid:
+        raise ToolError("Produk tidak ditemukan.")
+    if rec_min is None or int(rec_min) < 0:
+        raise ToolError("Batas stok minimum usulan tidak valid.")
+    new_min = int(rec_min)
+    if new_min == prod.minimum_stock:
+        raise ToolError(f"Stok minimum {prod.name} sudah {new_min} {prod.unit}.")
+    dup = (db.query(ApprovalRequest).filter(
+        ApprovalRequest.business_id == bid,
+        ApprovalRequest.action_type == "update_minimum_stock",
+        ApprovalRequest.status == "pending",
+    ).all())
+    if any((r.action_payload or {}).get("product_id") == prod.id for r in dup):
+        raise ToolError(f"Sudah ada usulan perubahan stok minimum yang menunggu persetujuan untuk {prod.name}.")
+    req = ApprovalRequest(
+        business_id=bid,
+        action_type="update_minimum_stock",
+        status="pending",
+        requested_by="agent",
+        session_id=c.get("session_id"),
+        reasoning=a.get("reasoning") or f"Rekomendasi penyesuaian batas stok minimum {prod.name} dari {prod.minimum_stock} menjadi {new_min} {prod.unit}.",
+        action_payload={
+            "product_id": prod.id,
+            "product_name": prod.name,
+            "unit": prod.unit,
+            "current_minimum": prod.minimum_stock,
+            "recommended_minimum": new_min,
+            "expected_impact": a.get("expected_impact") or f"Peringatan stok rendah lebih akurat sesuai kebutuhan {prod.name}.",
+        },
+    )
+    db.add(req); db.commit()
+    return {"approval_id": req.id, "product_id": prod.id, "status": "pending_approval",
+            "summary": f"Usulan ubah minimum {prod.name} ({prod.minimum_stock} -> {new_min} {prod.unit}) menunggu persetujuan (Approval #{req.id})"}
+
+
 TOOLS = {
     "read": {"get_inventory": get_inventory, "get_pending_orders": get_pending_orders, "get_suppliers": get_suppliers,
              "get_sales_history": get_sales_history, "get_inventory_movements": get_inventory_movements,
@@ -341,7 +380,7 @@ TOOLS = {
     "planning": {"create_restock_plan": create_restock_plan, "create_procurement_plan": create_procurement_plan,
                  "create_order_fulfillment_plan": create_order_fulfillment_plan,
                  "create_supply_chain_action_plan": create_supply_chain_action_plan},
-    "execution": {"create_purchase_order": create_purchase_order},
+    "execution": {"create_purchase_order": create_purchase_order, "propose_minimum_stock_update": propose_minimum_stock_update},
 }
 REGISTRY = {n: (kind, fn) for kind, d in TOOLS.items() for n, fn in d.items()}
 
@@ -368,4 +407,7 @@ DECLARATIONS = [
           {"supplier_id": {"type": "INTEGER"}, "reasoning": {"type": "STRING"}, "expected_impact": {"type": "STRING"},
            "items": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {"product_id": {"type": "INTEGER"}, "quantity": {"type": "INTEGER"}}, "required": ["product_id", "quantity"]}}},
           ["supplier_id", "items"]),
+    _decl("propose_minimum_stock_update", "Ajukan perubahan batas stok minimum produk ke Approval Center. TIDAK mengubah stok minimum sebelum disetujui manusia.",
+          {"product_id": {"type": "INTEGER"}, "recommended_minimum": {"type": "INTEGER"}, "reasoning": {"type": "STRING"}, "expected_impact": {"type": "STRING"}},
+          ["product_id", "recommended_minimum"]),
 ]

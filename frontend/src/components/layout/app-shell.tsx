@@ -1,7 +1,9 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  AlertTriangle,
   Bell,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +15,7 @@ import {
   LogOut,
   Menu,
   Package,
+  RefreshCw,
   Search,
   Settings,
   ShoppingCart,
@@ -28,6 +31,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { InventoryList, OrderList, Supplier } from "@/lib/models";
+import { Summary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Brand } from "./brand";
 
@@ -63,11 +68,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [profile, setProfile] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [palette, setPalette] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [dataHits, setDataHits] = useState<{ key: string; href: string; label: string; sub: string; badge: string; icon: typeof Package }[]>([]);
   const [pending, setPending] = useState(0);
   const profileRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -97,25 +108,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMobileMenu(false);
     setProfile(false);
+    setNotifOpen(false);
     setPalette(false);
     setQuery("");
   }, [path]);
 
+  const loadNotifications = useMemo(
+    () => () => {
+      setNotifBusy(true);
+      api<Summary>("/api/dashboard/summary")
+        .then((d) => {
+          setSummary(d);
+          setPending(d.pending_approvals);
+        })
+        .catch(() => undefined)
+        .finally(() => setNotifBusy(false));
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!me) return;
-    const load = () =>
-      api<{ pending_count: number }>("/api/approvals?status=pending")
-        .then((d) => setPending(d.pending_count))
-        .catch(() => undefined);
-    load();
-    const t = setInterval(load, 30000);
+    loadNotifications();
+    const t = setInterval(loadNotifications, 30000);
     return () => clearInterval(t);
-  }, [me, path]);
+  }, [me, path, loadNotifications]);
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setProfile(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -123,9 +148,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setPalette((v) => !v);
         setProfile(false);
+        setNotifOpen(false);
         setMobileMenu(false);
       } else if (e.key === "Escape") {
         setProfile(false);
+        setNotifOpen(false);
         setMobileMenu(false);
         setPalette(false);
       }
@@ -155,6 +182,85 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setActiveIdx(0);
   }, [query]);
+
+  // Pencarian data bisnis (produk, pesanan, supplier) saat query >= 2 karakter
+  useEffect(() => {
+    const q = query.trim();
+    if (!palette || q.length < 2) {
+      setDataHits([]);
+      setSearching(false);
+      return;
+    }
+    let cancelled = false;
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      const ql = q.toLowerCase();
+      const [invRes, ordRes, supRes] = await Promise.allSettled([
+        api<InventoryList>(`/api/inventory?search=${encodeURIComponent(q)}`),
+        api<OrderList>(`/api/orders?search=${encodeURIComponent(q)}`),
+        api<Supplier[]>("/api/suppliers"),
+      ]);
+      if (cancelled) return;
+      const hits: { key: string; href: string; label: string; sub: string; badge: string; icon: typeof Package }[] = [];
+      if (invRes.status === "fulfilled") {
+        for (const p of invRes.value.items.slice(0, 4)) {
+          hits.push({
+            key: `prod-${p.id}`,
+            href: "/inventory",
+            label: p.name,
+            sub: `SKU ${p.sku} · Stok ${p.quantity} ${p.unit}`,
+            badge: "Produk",
+            icon: Package,
+          });
+        }
+      }
+      if (ordRes.status === "fulfilled") {
+        for (const o of ordRes.value.items.slice(0, 4)) {
+          hits.push({
+            key: `ord-${o.id}`,
+            href: "/orders",
+            label: `Pesanan #${o.id} · ${o.customer_name}`,
+            sub: `${o.items.length} item · ${o.status}`,
+            badge: "Pesanan",
+            icon: ShoppingCart,
+          });
+        }
+      }
+      if (supRes.status === "fulfilled") {
+        for (const s of supRes.value.filter((x) => x.name.toLowerCase().includes(ql) || (x.contact_person ?? "").toLowerCase().includes(ql)).slice(0, 3)) {
+          hits.push({
+            key: `sup-${s.id}`,
+            href: "/suppliers",
+            label: s.name,
+            sub: s.contact_person ? `Kontak: ${s.contact_person}` : `${s.offers.length} produk disuplai`,
+            badge: "Supplier",
+            icon: Users,
+          });
+        }
+      }
+      setDataHits(hits);
+      setSearching(false);
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [palette, query]);
+
+  const paletteItems = useMemo(
+    () => [
+      ...filteredRoutes.map((r) => ({
+        key: `route-${r.href}`,
+        href: r.href,
+        label: r.label,
+        sub: path.startsWith(r.href) ? "Halaman aktif" : "Buka modul",
+        badge: "Menu",
+        icon: r.icon,
+      })),
+      ...dataHits,
+    ],
+    [filteredRoutes, dataHits, path],
+  );
 
   if (loading || !me) {
     return (
@@ -357,30 +463,140 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line/80 bg-white px-3 text-xs text-ink-muted shadow-sm transition hover:border-brand/40 hover:text-ink sm:max-w-[340px]"
             >
               <Search className="h-4 w-4 shrink-0" />
-              <span className="truncate">Cari menu...</span>
+              <span className="truncate">Cari menu, produk, pesanan...</span>
               <kbd className="ml-auto hidden rounded-md border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted sm:inline-block">
                 Ctrl + K
               </kbd>
             </button>
 
             <div className="ml-auto flex shrink-0 items-center gap-2.5">
-              {/* Notifikasi / Approval Center */}
-              <Link
-                href="/approvals"
-                aria-label="Buka Approval Center"
-                title="Approval Center"
-                className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/80 bg-white text-navy shadow-sm transition hover:border-brand/40 hover:text-brand"
-              >
-                <Bell className="h-[18px] w-[18px]" />
-                {pending > 0 && (
-                  <span
-                    className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-orange px-1 text-[10px] font-semibold text-white ring-2 ring-white"
-                    aria-label={`${pending} menunggu persetujuan`}
-                  >
-                    {pending}
-                  </span>
-                )}
-              </Link>
+              {/* Pusat Notifikasi Proaktif */}
+              {(() => {
+                const stockIssues = (summary?.low_stock_count ?? 0) + (summary?.out_of_stock_count ?? 0);
+                const notifications: { href: string; title: string; detail: string; tone: "orange" | "danger" | "warning" }[] = [];
+                if (pending > 0) {
+                  notifications.push({
+                    href: "/approvals",
+                    title: `${pending} pengadaan menunggu persetujuan`,
+                    detail: "Buka Approval Center untuk meninjau & menyetujui.",
+                    tone: "orange",
+                  });
+                }
+                if ((summary?.at_risk_orders.length ?? 0) > 0) {
+                  notifications.push({
+                    href: "/orders",
+                    title: `${summary!.at_risk_orders.length} pesanan berisiko terlambat`,
+                    detail: summary!.at_risk_orders[0].reasons[0] ?? "Periksa ketersediaan stok pesanan.",
+                    tone: "danger",
+                  });
+                }
+                if ((summary?.shipments_delayed ?? 0) > 0) {
+                  notifications.push({
+                    href: "/distribution",
+                    title: `${summary!.shipments_delayed} pengiriman berstatus Delayed`,
+                    detail: "Pantau dan perbarui status pengiriman.",
+                    tone: "danger",
+                  });
+                }
+                if (stockIssues > 0) {
+                  notifications.push({
+                    href: "/inventory",
+                    title: `${stockIssues} produk stok rendah / habis`,
+                    detail: "Segera rencanakan restock atau minta bantuan AI Assistant.",
+                    tone: "warning",
+                  });
+                }
+                const notifCount = notifications.length;
+                return (
+                  <div className="relative" ref={notifRef}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifOpen((v) => !v);
+                        setProfile(false);
+                      }}
+                      aria-expanded={notifOpen}
+                      aria-label="Pusat notifikasi"
+                      title="Pusat notifikasi"
+                      className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-line/80 bg-white text-navy shadow-sm transition hover:border-brand/40 hover:text-brand"
+                    >
+                      <Bell className="h-[18px] w-[18px]" />
+                      {notifCount > 0 && (
+                        <span
+                          className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-orange px-1 text-[10px] font-semibold text-white ring-2 ring-white"
+                          aria-label={`${notifCount} notifikasi aktif`}
+                        >
+                          {notifCount}
+                        </span>
+                      )}
+                    </button>
+
+                    <AnimatePresence>
+                      {notifOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                          transition={{ duration: 0.14 }}
+                          className="absolute right-0 mt-2 w-80 rounded-2xl border border-line/80 bg-white p-2 shadow-soft"
+                        >
+                          <div className="flex items-center justify-between border-b border-line/70 px-2.5 py-2">
+                            <div>
+                              <p className="text-sm font-semibold text-navy">Notifikasi Operasional</p>
+                              <p className="text-[11px] text-ink-muted">Pembaruan otomatis tiap 30 detik</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={loadNotifications}
+                              disabled={notifBusy}
+                              aria-label="Segarkan notifikasi"
+                              className="rounded-lg p-1.5 text-ink-muted transition hover:bg-sky-soft hover:text-brand disabled:opacity-50"
+                            >
+                              <RefreshCw className={cn("h-3.5 w-3.5", notifBusy && "animate-spin")} />
+                            </button>
+                          </div>
+
+                          <div className="max-h-80 space-y-1 overflow-y-auto py-1.5">
+                            {notifications.length === 0 ? (
+                              <div className="flex flex-col items-center gap-1.5 px-3 py-6 text-center">
+                                <CheckCircle2 className="h-6 w-6 text-success" />
+                                <p className="text-sm font-medium text-navy">Semua aman terkendali</p>
+                                <p className="text-xs text-ink-muted">Tidak ada stok kritis, keterlambatan, atau persetujuan tertunda.</p>
+                              </div>
+                            ) : (
+                              notifications.map((n) => (
+                                <Link
+                                  key={n.href}
+                                  href={n.href}
+                                  onClick={() => setNotifOpen(false)}
+                                  className="flex items-start gap-2.5 rounded-xl p-2.5 transition hover:bg-sky-soft/60"
+                                >
+                                  <span
+                                    className={cn(
+                                      "mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+                                      n.tone === "danger"
+                                        ? "bg-danger-soft text-danger"
+                                        : n.tone === "orange"
+                                          ? "bg-orange-soft text-orange"
+                                          : "bg-warning-soft text-warning",
+                                    )}
+                                  >
+                                    <AlertTriangle className="h-3.5 w-3.5" />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-navy">{n.title}</p>
+                                    <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">{n.detail}</p>
+                                  </div>
+                                </Link>
+                              ))
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })()}
 
               {/* Profil pengguna & bisnis */}
               <div className="relative" ref={profileRef}>
@@ -558,21 +774,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onKeyDown={(e) => {
                     if (e.key === "ArrowDown") {
                       e.preventDefault();
-                      setActiveIdx((i) => (filteredRoutes.length ? (i + 1) % filteredRoutes.length : 0));
+                      setActiveIdx((i) => (paletteItems.length ? (i + 1) % paletteItems.length : 0));
                     } else if (e.key === "ArrowUp") {
                       e.preventDefault();
                       setActiveIdx((i) =>
-                        filteredRoutes.length ? (i - 1 + filteredRoutes.length) % filteredRoutes.length : 0,
+                        paletteItems.length ? (i - 1 + paletteItems.length) % paletteItems.length : 0,
                       );
-                    } else if (e.key === "Enter" && filteredRoutes[activeIdx]) {
+                    } else if (e.key === "Enter" && paletteItems[activeIdx]) {
                       e.preventDefault();
-                      router.push(filteredRoutes[activeIdx].href);
+                      router.push(paletteItems[activeIdx].href);
                       setPalette(false);
                     }
                   }}
-                  placeholder="Ketik nama halaman atau modul (mis. stok, po, ai)..."
+                  placeholder="Ketik nama halaman, produk, SKU, pesanan, atau supplier..."
                   className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted"
                 />
+                {searching && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-brand" />}
                 <button
                   type="button"
                   onClick={() => setPalette(false)}
@@ -581,15 +798,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ESC
                 </button>
               </div>
-              <ul className="max-h-72 overflow-y-auto p-2" data-lenis-prevent>
-                {filteredRoutes.length === 0 ? (
-                  <li className="px-3 py-6 text-center text-sm text-ink-muted">Halaman tidak ditemukan.</li>
+              <ul className="max-h-80 overflow-y-auto p-2" data-lenis-prevent>
+                {paletteItems.length === 0 ? (
+                  <li className="px-3 py-6 text-center text-sm text-ink-muted">
+                    {searching ? "Mencari data..." : "Tidak ada hasil yang cocok."}
+                  </li>
                 ) : (
-                  filteredRoutes.map(({ href, label, icon: Icon }, idx) => {
+                  paletteItems.map(({ key, href, label, sub, badge, icon: Icon }, idx) => {
                     const selected = idx === activeIdx;
-                    const current = path.startsWith(href);
                     return (
-                      <li key={href}>
+                      <li key={key}>
                         <button
                           type="button"
                           onMouseEnter={() => setActiveIdx(idx)}
@@ -598,19 +816,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             setPalette(false);
                           }}
                           className={cn(
-                            "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm transition",
+                            "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition",
                             selected ? "bg-sky-soft text-brand" : "text-ink hover:bg-canvas",
                           )}
                         >
-                          <span className="flex items-center gap-2.5 font-medium">
+                          <span className="flex min-w-0 items-center gap-2.5">
                             <Icon className="h-4 w-4 shrink-0" />
-                            {label}
-                          </span>
-                          {current && (
-                            <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-semibold text-brand">
-                              Aktif
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{label}</span>
+                              <span className="block truncate text-[11px] text-ink-muted">{sub}</span>
                             </span>
-                          )}
+                          </span>
+                          <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-semibold text-ink-muted">
+                            {badge}
+                          </span>
                         </button>
                       </li>
                     );

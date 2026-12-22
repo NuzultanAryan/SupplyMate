@@ -65,7 +65,7 @@ class State:
         self.used.append(name)
         if status == "success":
             self.out[name] = out
-            if name == "create_purchase_order":
+            if name in ("create_purchase_order", "propose_minimum_stock_update"):
                 self.approvals.append(out["approval_id"])
         yield {"type": "tool", "name": name, "kind": kind, "status": status, "summary": out.get("summary") or out.get("error", "")}
         return out

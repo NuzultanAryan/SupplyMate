@@ -180,3 +180,106 @@ def test_reports_and_csv():
     assert len(c.get("/api/reports/inventory?category=Kemasan", headers=h).json()["rows"]) == 2
     assert c.get("/api/reports/inventory", headers={}).status_code == 401
     assert c.get("/api/reports/bukan", headers=h).status_code == 404
+
+
+def test_fresh_account_empty_states():
+    """Akun baru tanpa data demo: dashboard, tracking, laporan, dan AI tidak error & tidak bocor data lain."""
+    c.post("/api/auth/register", json=dict(name="Budi", email="budi@kosong.id", password="rahasia123", business_name="Warung Budi"))
+    hb = H("budi@kosong.id", "rahasia123")
+
+    summary = c.get("/api/dashboard/summary", headers=hb).json()
+    assert summary["total_products"] == 0 and summary["supplier_count"] == 0 and summary["fulfillment_rate"] is None
+    assert c.get("/api/shipments/tracking", headers=hb).json()["shipments"] == []
+
+    for k in ["inventory", "sales", "procurement", "fulfillment", "distribution", "ai_activity"]:
+        rep = c.get(f"/api/reports/{k}", headers=hb)
+        assert rep.status_code == 200 and rep.json()["rows"] == [] and rep.json()["chart"]["data"] == [], k
+        assert c.get(f"/api/reports/{k}/csv", headers=hb).status_code == 200
+
+    r = c.post("/api/agent/chat", json={"message": "Analisis kondisi supply chain bisnis saya minggu ini"}, headers=hb)
+    assert r.status_code == 200
+    evs = [json.loads(l) for l in r.text.splitlines() if l.strip()]
+    msg = next(e for e in evs if e["type"] == "message")
+    assert msg["meta"]["approvals"] == [] and "Belum" in msg["text"] or "0" in msg["text"]
+
+
+def test_full_8_step_integration_on_fresh_business():
+    """Skenario integrasi utama 8 langkah dari akun baru hingga pengiriman selesai."""
+    c.post("/api/auth/register", json=dict(name="Siti", email="siti@integrasi.id", password="rahasia123", business_name="Kopi Siti"))
+    hs = H("siti@integrasi.id", "rahasia123")
+
+    # 1. Tambah produk & supplier
+    p = c.post("/api/inventory", json=dict(
+        sku="SITI-KOP", name="Biji Kopi Siti", category="Bahan Baku", unit="kg",
+        purchase_price=90000, selling_price=140000, minimum_stock=10, quantity=2,
+    ), headers=hs).json()
+    sup = c.post("/api/suppliers", json={
+        "name": "Supplier Nusantara", "contact_person": "Andi", "phone": "08123456789",
+        "offers": [{"product_id": p["id"], "price": 90000, "lead_time_days": 2, "availability": "Tersedia"}],
+    }, headers=hs).json()
+    assert sup["offers"][0]["product_id"] == p["id"]
+
+    # 2. Buat pesanan pelanggan (melebihi stok saat ini)
+    order = c.post("/api/orders", json={"customer_name": "Kafe Pagi", "items": [{"product_id": p["id"], "quantity": 5}]}, headers=hs).json()
+    assert order["stock_short"] is True
+
+    # 3 & 4. Jalankan analisis AI -> AI membuat draft PO (Pending Approval)
+    r = c.post("/api/agent/chat", json={"message": "Analisis kondisi supply chain bisnis saya dan buat rencana tindakan"}, headers=hs)
+    assert r.status_code == 200
+    evs = [json.loads(l) for l in r.text.splitlines() if l.strip()]
+    ap_ids = next(e for e in evs if e["type"] == "message")["meta"]["approvals"]
+    assert len(ap_ids) == 1
+
+    # 5. Owner menyetujui Purchase Order
+    approved = c.post(f"/api/approvals/{ap_ids[0]}/approve", headers=hs).json()
+    assert approved["status"] == "executed"
+    proc_id = approved["payload"]["procurement_id"]
+
+    # 6. Barang diterima & stok bertambah
+    rec = c.post(f"/api/procurements/{proc_id}/receive", headers=hs).json()
+    assert rec["status"] == "Received"
+    prod_after_rec = c.get(f"/api/inventory/{p['id']}", headers=hs).json()
+    assert prod_after_rec["quantity"] > 2
+
+    # 7. Pesanan diproses dan dikirim
+    for st in ["Processing", "Packaging", "Ready to Ship", "Shipped"]:
+        res = c.put(f"/api/orders/{order['id']}", json={"status": st}, headers=hs)
+        assert res.status_code == 200, st
+    ship_id = c.get(f"/api/orders/{order['id']}", headers=hs).json()["shipment"]["id"]
+
+    # 8. Status pengiriman diperbarui sampai diterima pelanggan
+    done_ship = c.put(f"/api/shipments/{ship_id}", json={"status": "Delivered"}, headers=hs).json()
+    assert done_ship["status"] == "Delivered"
+    assert c.get(f"/api/orders/{order['id']}", headers=hs).json()["status"] == "Completed"
+
+
+def test_minimum_stock_approval_lifecycle():
+    """Aksi AI kedua (update_minimum_stock): propose -> staff 403 -> edit -> approve -> execute -> verify."""
+    from app.agent_tools import propose_minimum_stock_update
+    from app.database import SessionLocal
+
+    h = H()
+    bid = c.get("/api/auth/me", headers=h).json()["business"]["id"]
+    kop = prod("KOP-ARB")
+    db = SessionLocal()
+    try:
+        out = propose_minimum_stock_update(db, bid, {
+            "product_id": kop["id"],
+            "recommended_minimum": 30,
+            "reasoning": "Permintaan kopi meningkat.",
+        }, {})
+    finally:
+        db.close()
+
+    aid = out["approval_id"]
+    # Staff tidak boleh approve
+    hs = H("staf@x.id", "rahasia123")
+    assert c.post(f"/api/approvals/{aid}/approve", headers=hs).status_code == 403
+
+    # Owner edit minimum lalu approve
+    ed = c.put(f"/api/approvals/{aid}/edit", json={"recommended_minimum": 35}, headers=h).json()
+    assert ed["payload"]["recommended_minimum"] == 35
+    res = c.post(f"/api/approvals/{aid}/approve", headers=h).json()
+    assert res["status"] == "executed" and res["execution_result"]["verification"]["verified"] is True
+    assert prod("KOP-ARB")["minimum_stock"] == 35
+    assert c.post(f"/api/approvals/{aid}/approve", headers=h).status_code == 409
