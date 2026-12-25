@@ -1,7 +1,7 @@
 "use client";
 import { ContactShadows, Html, Line, OrbitControls, RoundedBox } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { MOVING, Pt, ROUTES, walk } from "@/lib/tracking";
 import { TrackedShipment } from "@/lib/types";
@@ -186,11 +186,13 @@ function Truck3D({
   dir,
   hot,
   delayed,
+  reduceMotion,
 }: {
   pos: Pt;
   dir: Pt;
   hot: boolean;
   delayed?: boolean;
+  reduceMotion: boolean;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
@@ -199,21 +201,32 @@ function Truck3D({
 
   useFrame((state, delta) => {
     if (groupRef.current) {
-      // Interpolasi posisi & arah belok mulus
-      groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, tx, Math.min(1, delta * 12));
-      groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, tz, Math.min(1, delta * 12));
-      // Rotasi terpendek
-      let diff = targetRot - groupRef.current.rotation.y;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      groupRef.current.rotation.y += diff * Math.min(1, delta * 10);
-      groupRef.current.position.y = Math.sin(state.clock.elapsedTime * 8) * (hot ? 0.015 : 0);
+      if (reduceMotion) {
+        groupRef.current.position.set(tx, 0, tz);
+        groupRef.current.rotation.y = targetRot;
+      } else {
+        // Interpolasi posisi & arah belok mulus
+        groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, tx, Math.min(1, delta * 12));
+        groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, tz, Math.min(1, delta * 12));
+        // Rotasi terpendek
+        let diff = targetRot - groupRef.current.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        groupRef.current.rotation.y += diff * Math.min(1, delta * 10);
+        groupRef.current.position.y = Math.sin(state.clock.elapsedTime * 8) * (hot ? 0.015 : 0);
+      }
     }
     if (pulseRef.current) {
-      const s = 1 + ((state.clock.elapsedTime * 1.4) % 1) * 0.9;
-      pulseRef.current.scale.set(s, s, 1);
-      const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.45 * (1 - ((state.clock.elapsedTime * 1.4) % 1));
+      if (reduceMotion) {
+        pulseRef.current.scale.set(1, 1, 1);
+        const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = 0.3;
+      } else {
+        const s = 1 + ((state.clock.elapsedTime * 1.4) % 1) * 0.9;
+        pulseRef.current.scale.set(s, s, 1);
+        const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = 0.45 * (1 - ((state.clock.elapsedTime * 1.4) % 1));
+      }
     }
   });
 
@@ -280,6 +293,16 @@ export default function Warehouse3D({
   progress: Record<number, number>;
   selectedId: number | null;
 }) {
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduceMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   const sel = shipments.find((s) => s.id === selectedId) ?? shipments[0] ?? null;
   const route = sel ? ROUTES[sel.route_key] ?? ROUTES[0] : null;
   const pct = sel ? progress[sel.id] ?? sel.progress : 0;
@@ -371,11 +394,11 @@ export default function Warehouse3D({
         {otherMoving.map((s) => {
           const r = ROUTES[s.route_key] ?? ROUTES[0];
           const k = walk(r, progress[s.id] ?? s.progress);
-          return <Truck3D key={s.id} pos={k.pos} dir={k.dir} hot={false} />;
+          return <Truck3D key={s.id} pos={k.pos} dir={k.dir} hot={false} reduceMotion={reduceMotion} />;
         })}
 
         {/* Truk utama yang dipilih */}
-        {w && sel && !isPreparing && <Truck3D pos={w.pos} dir={w.dir} hot delayed={isDelayed} />}
+        {w && sel && !isPreparing && <Truck3D pos={w.pos} dir={w.dir} hot delayed={isDelayed} reduceMotion={reduceMotion} />}
 
         <OrbitControls
           enablePan={false}
@@ -383,7 +406,7 @@ export default function Warehouse3D({
           maxDistance={25}
           minPolarAngle={0.35}
           maxPolarAngle={Math.PI / 2.35}
-          enableDamping
+          enableDamping={!reduceMotion}
           dampingFactor={0.07}
         />
       </Canvas>

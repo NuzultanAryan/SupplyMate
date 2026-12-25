@@ -51,7 +51,14 @@ export default function OrdersPage() {
       <GlassCard className="mb-5"><ol className="grid grid-cols-2 gap-2 md:grid-cols-6" aria-label="Pipeline pesanan">
         {PIPE.map((s, i) => (
           <li key={s}><button onClick={() => setStatus(status === s ? "" : s)} aria-pressed={status === s}
-            className={cn("relative w-full rounded-2xl border p-3.5 text-left transition-all", status === s ? "border-brand bg-brand text-white shadow-sm" : "border-line/70 bg-canvas/70 hover:border-brand/35 hover:bg-sky-soft/60")}>
+            className={cn("relative z-10 w-full rounded-2xl border p-3.5 text-left transition-colors", status === s ? "border-transparent text-white" : "border-line/70 bg-canvas/70 hover:border-brand/35 hover:bg-sky-soft/60")}>
+            {status === s && (
+              <motion.span
+                layoutId="orders-pipe-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                className="absolute inset-0 -z-10 rounded-2xl bg-brand shadow-sm"
+              />
+            )}
             <p className="text-[11px] font-semibold tracking-wide">{i + 1}. {s.toUpperCase()}</p>
             <motion.p key={data?.counts[s]} initial={{ scale: 1.18, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} className="mt-1 text-2xl font-bold tabular-nums">{data?.counts[s] ?? "-"}</motion.p></button></li>))}
       </ol></GlassCard>
