@@ -1,5 +1,5 @@
 "use client";
-import { MotionConfig } from "framer-motion";
+import { MotionConfig, motion } from "framer-motion";
 import { Download } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -37,7 +37,18 @@ export default function ReportsPage() {
       <PageHeader title="Analytics & Reports" desc="Laporan dari data aplikasi. Filter tanggal dan kategori, lalu ekspor ke CSV."
         actions={<Button onClick={exportCsv} disabled={dl || !data?.rows.length}><Download className="h-4 w-4" />{dl ? "Mengunduh..." : "Export CSV"}</Button>} />
       <div className="mb-4 flex flex-wrap gap-1 rounded-2xl border border-line/70 bg-white p-1.5 shadow-soft" role="tablist">
-        {TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("rounded-xl px-3.5 py-2 text-sm font-medium transition", kind === k ? "bg-brand text-white shadow-sm" : "text-ink-muted hover:bg-sky-soft/60 hover:text-navy")}>{l}</button>)}</div>
+        {TABS.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={cn("relative z-10 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors", kind === k ? "text-white" : "text-ink-muted hover:text-navy")}>
+            {kind === k && (
+              <motion.span
+                layoutId="reports-tab-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
+              />
+            )}
+            {l}
+          </button>
+        ))}</div>
       <GlassCard className="mb-5"><div className="grid gap-3 md:grid-cols-3">
         <div className="space-y-1.5"><label htmlFor="df" className="text-sm font-medium text-ink">Dari tanggal</label><input id="df" type="date" value={f.date_from} onChange={(e) => setF({ ...f, date_from: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>
         <div className="space-y-1.5"><label htmlFor="dt" className="text-sm font-medium text-ink">Sampai tanggal</label><input id="dt" type="date" value={f.date_to} onChange={(e) => setF({ ...f, date_to: e.target.value })} className="h-10 w-full rounded-control border border-line bg-white px-3 text-sm transition focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/10" /></div>

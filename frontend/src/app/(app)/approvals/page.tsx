@@ -1,5 +1,5 @@
 "use client";
-import { MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { AlertTriangle, Bot, CheckCircle2, ClipboardCheck, Clock, ShieldCheck, XCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -75,13 +75,29 @@ export default function ApprovalsPage() {
       {data && !can && <p className="mb-4 flex items-center gap-2 rounded-2xl border border-warning/25 bg-[#FEF7E0] p-3.5 text-sm text-[#B45309]"><AlertTriangle className="h-4 w-4 shrink-0" />Akun Anda berperan staf: bisa melihat, tetapi hanya owner atau manager yang dapat menyetujui atau menolak.</p>}
       <div className="mb-4 inline-flex rounded-2xl border border-line/70 bg-white p-1 shadow-soft" role="tablist">
         {([["pending", `Menunggu (${pending.length})`], ["history", `Riwayat (${history.length})`]] as const).map(([k, l]) => (
-          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("rounded-xl px-4 py-2 text-sm font-medium transition", tab === k ? "bg-brand text-white shadow-sm" : "text-ink-muted hover:bg-sky-soft/60 hover:text-navy")}>{l}</button>))}</div>
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("relative z-10 rounded-xl px-4 py-2 text-sm font-medium transition-colors", tab === k ? "text-white" : "text-ink-muted hover:text-navy")}>
+            {tab === k && (
+              <motion.span
+                layoutId="approvals-tab-pill"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
+              />
+            )}
+            {l}
+          </button>))}</div>
 
       {loading ? <LoadingBlock /> : error ? <ErrorBlock text={error} retry={reload} /> : list.length === 0 ? (
         <Empty icon={ClipboardCheck} title={tab === "pending" ? "Tidak ada yang menunggu persetujuan" : "Belum ada riwayat"} text={tab === "pending" ? "Minta AI Assistant menyusun rencana restock, dan usulannya akan muncul di sini." : "Keputusan yang sudah diambil akan tercatat di sini."} />
       ) : (
-        <div className="space-y-4">{list.map((a) => (
-          <motion.div key={a.id} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <div className="space-y-4"><AnimatePresence mode="popLayout" initial={false}>{list.map((a) => (
+          <motion.div
+            key={a.id}
+            layout
+            initial={{ opacity: 0, y: 12, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, x: -24, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 380, damping: 32 }}
+          >
             <GlassCard className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-soft text-brand"><Bot className="h-5 w-5" /></span>
                 <div><h2 className="font-semibold">{a.action_type === "update_minimum_stock" ? `Penyesuaian Stok Minimum: ${a.payload.product_name ?? "Produk"}` : `Konfirmasi Purchase Order #${a.payload.procurement_id}`}</h2><p className="text-xs text-ink-muted">Action: {a.action_type} · diminta {a.requested_by} · {fmtDateTime(a.created_at)}</p></div></div><StatusBadge s={a.status} /></div>
@@ -120,7 +136,7 @@ export default function ApprovalsPage() {
                     : `Dieksekusi ${fmtDateTime(a.executed_at)}: pengadaan #${a.execution_result?.procurement_id} menjadi ${a.execution_result?.new_status}.`}</p>}
                   {a.status === "failed" && <p className="mt-1 text-xs text-danger">Eksekusi gagal: {a.execution_result?.error}</p>}
                   {a.execution_result?.verification && <ul className="mt-2 space-y-1">{a.execution_result.verification.checks.map((c) => <li key={c.check} className="flex items-center gap-1.5 text-xs">{c.ok ? <CheckCircle2 className="h-3.5 w-3.5 text-success" /> : <XCircle className="h-3.5 w-3.5 text-danger" />}{c.check}</li>)}</ul>}</div>)}
-            </GlassCard></motion.div>))}</div>)}
+            </GlassCard></motion.div>))}</AnimatePresence></div>)}
 
       <Confirm open={!!confirm} title="Setujui dan jalankan?" text={confirm?.action_type === "update_minimum_stock"
         ? `Batas stok minimum ${confirm.payload.product_name} akan diubah dari ${confirm.payload.current_minimum} menjadi ${confirm.payload.recommended_minimum} ${confirm.payload.unit}. Sistem akan memvalidasi, mengeksekusi, lalu memverifikasi hasilnya.`

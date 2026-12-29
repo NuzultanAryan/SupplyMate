@@ -564,31 +564,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 <p className="text-xs text-ink-muted">Tidak ada stok kritis, keterlambatan, atau persetujuan tertunda.</p>
                               </div>
                             ) : (
-                              notifications.map((n) => (
-                                <Link
-                                  key={n.href}
-                                  href={n.href}
-                                  onClick={() => setNotifOpen(false)}
-                                  className="flex items-start gap-2.5 rounded-xl p-2.5 transition hover:bg-sky-soft/60"
-                                >
-                                  <span
-                                    className={cn(
-                                      "mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg",
-                                      n.tone === "danger"
-                                        ? "bg-danger-soft text-danger"
-                                        : n.tone === "orange"
-                                          ? "bg-orange-soft text-orange"
-                                          : "bg-warning-soft text-warning",
-                                    )}
+                              <AnimatePresence initial={false} mode="popLayout">
+                                {notifications.map((n) => (
+                                  <motion.div
+                                    key={n.href}
+                                    layout
+                                    initial={{ opacity: 0, y: 6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, x: 16 }}
+                                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
                                   >
-                                    <AlertTriangle className="h-3.5 w-3.5" />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold text-navy">{n.title}</p>
-                                    <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">{n.detail}</p>
-                                  </div>
-                                </Link>
-                              ))
+                                    <Link
+                                      href={n.href}
+                                      onClick={() => setNotifOpen(false)}
+                                      className="flex items-start gap-2.5 rounded-xl p-2.5 transition hover:bg-sky-soft/60"
+                                    >
+                                      <span
+                                        className={cn(
+                                          "mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg",
+                                          n.tone === "danger"
+                                            ? "bg-danger-soft text-danger"
+                                            : n.tone === "orange"
+                                              ? "bg-orange-soft text-orange"
+                                              : "bg-warning-soft text-warning",
+                                        )}
+                                      >
+                                        <AlertTriangle className="h-3.5 w-3.5" />
+                                      </span>
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-navy">{n.title}</p>
+                                        <p className="mt-0.5 text-[11px] leading-snug text-ink-muted">{n.detail}</p>
+                                      </div>
+                                    </Link>
+                                  </motion.div>
+                                ))}
+                              </AnimatePresence>
                             )}
                           </div>
                         </motion.div>
