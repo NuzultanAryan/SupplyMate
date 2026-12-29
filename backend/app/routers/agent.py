@@ -9,6 +9,7 @@ from ..config import settings
 from ..database import get_db
 from ..deps import Ctx, current_ctx
 from ..models import AgentLog, AgentMessage, AgentSession, ApprovalRequest
+from ..rate_limit import chat_limiter
 from ..services_agent import KEYS, STEPS, mode, run_chat
 from ..services_approvals import serialize
 
@@ -36,6 +37,8 @@ def status(ctx: Ctx = Depends(current_ctx)):
 
 @router.post("/chat")
 def chat(body: ChatIn, ctx: Ctx = Depends(current_ctx)):
+    if settings.rate_limit_enabled:
+        chat_limiter.check(f"user:{ctx.user.id}", "Batas permintaan AI sementara tercapai. Tunggu sebentar lalu coba lagi.")
     bid, uid = ctx.business_id, ctx.user.id
 
     def stream():

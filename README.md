@@ -39,7 +39,7 @@ Setelah mengganti file: `alembic upgrade head` (ada migrasi 0002), `python -m sc
 
 ## Mode AI
 - **Demo Mode** (tanpa kunci): perencana berbasis aturan memanggil tools yang SAMA dengan mode Live dan membaca data nyata aplikasi. Diberi label jelas di UI, tidak mengaku sebagai model AI.
-- **Live Mode**: isi `GEMINI_API_KEY` (dan opsional `GEMINI_MODEL`) di `backend/.env`. Model memakai function calling. *Belum diuji dengan kunci sungguhan* karena tidak tersedia saat pengembangan; bila panggilan gagal, sistem otomatis beralih ke Demo Mode dengan pemberitahuan.
+- **Live Mode**: isi `GEMINI_API_KEY` (dan opsional `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) di `backend/.env`. Model memakai function calling dan sudah diuji dengan kunci API valid; bila panggilan gagal, sistem otomatis beralih ke Demo Mode dengan pemberitahuan.
 - Kunci API hanya ada di backend, tidak pernah dikirim ke browser.
 
 ## Aturan Human-in-the-Loop yang ditegakkan di backend
@@ -52,7 +52,7 @@ Setelah mengganti file: `alembic upgrade head` (ada migrasi 0002), `python -m sc
 - Semua data dibatasi `business_id`; data bisnis lain mengembalikan 404.
 
 ## Pengujian
-    cd backend && python -m pytest -q      # 11 tes: CRUD, aturan stok, agent, approval, RBAC, isolasi tenant, laporan
+    cd backend && python -m pytest -q      # 18 tes: CRUD, aturan stok, agent, approval, RBAC, isolasi tenant, laporan, keamanan & rate limit
     cd frontend && npx tsc --noEmit && npm run build
 
 ## Struktur
@@ -67,6 +67,7 @@ Setelah mengganti file: `alembic upgrade head` (ada migrasi 0002), `python -m sc
 - Tracking adalah **simulasi** dari status pengiriman, bukan GPS atau data kurir sungguhan.
 - Prediksi permintaan memakai rata-rata sederhana dan hanya muncul jika ada minimal 2 pesanan terkirim dalam 30 hari; selain itu sistem menyatakan data belum cukup.
 - Orkestrasi agent ditulis sebagai alur eksplisit, bukan LangGraph (menghindari ketergantungan pada Python 3.14 yang belum teruji). Event dan tools-nya bisa dipindahkan ke LangGraph tanpa mengubah UI.
-- Hanya satu jenis tindakan berpersetujuan yang dieksekusi saat ini (konfirmasi Purchase Order); struktur approval mendukung jenis lain.
-- Belum ada: tema gelap, pencarian global, notifikasi real-time (data dimuat ulang tiap 30 detik), prediksi musiman, deployment otomatis.
+- Dua jenis tindakan berpersetujuan didukung saat ini: konfirmasi Purchase Order (`confirm_purchase_order`) dan penyesuaian batas stok minimum (`update_minimum_stock`).
+- Fitur terbaru yang sudah tersedia: Global Search (`Ctrl+K`), pusat notifikasi operasional (polling 30 detik), cetak/simpan PDF PO & Invoice/Surat Jalan, serta Warehouse 3D interaktif (`Mode 3D / Mode 2D`).
+- Belum ada: tema gelap, notifikasi real-time push (masih polling 30 detik), prediksi musiman, deployment cloud otomatis.
 - Alur PostgreSQL belum diuji di lingkungan pengembangan ini (pengujian memakai SQLite); skema dan migrasi memakai tipe generik.

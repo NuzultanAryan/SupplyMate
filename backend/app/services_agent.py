@@ -5,6 +5,7 @@ Mode LIVE: Gemini function calling (butuh GEMINI_API_KEY). Mode DEMO: perencana 
 tools yang SAMA persis; diberi label 'Demo Mode' dan tidak mengaku sebagai model AI."""
 import json
 import logging
+import math
 from typing import Iterator
 
 import httpx
@@ -12,7 +13,7 @@ import httpx
 from .agent_tools import DECLARATIONS, REGISTRY, ToolError
 from .config import settings
 from .database import SessionLocal
-from .models import AgentLog, AgentMessage, AgentSession
+from .models import AgentLog, AgentMessage, AgentSession, Product, SupplierProduct
 from .utils import rp
 
 log = logging.getLogger("supplymate.agent")
@@ -75,6 +76,9 @@ class State:
 def classify(msg: str) -> str:
     m = msg.lower()
     has = lambda *k: any(x in m for x in k)  # noqa: E731
+    if has("stok minimum", "minimum stok", "batas minimum") and has(
+            "evaluasi", "sesuaikan", "penyesuaian", "ubah", "usul", "tinjau", "atur", "naikkan", "turunkan", "rekomendasi"):
+        return "minstock"
     if has("analisis", "kondisi", "supply chain", "rencana tindakan", "keterlambatan", "minggu ini", "ringkasan", "evaluasi"):
         return "full"
     if has("restock", "stok", "habis", "kurang", "belanja"):
@@ -101,13 +105,41 @@ PLANS = {
     "orders": ["get_pending_orders", "get_inventory", "check_stock_allocation", "create_order_fulfillment_plan"],
     "delivery": ["get_distribution_status", "detect_supply_chain_risks"],
     "forecast": ["get_sales_history", "forecast_demand"],
+    "minstock": ["get_inventory", "get_sales_history", "forecast_demand"],
 }
 INTENT_LABEL = {"full": "Analisis menyeluruh supply chain", "restock": "Rekomendasi restock", "procurement": "Perencanaan pengadaan",
                 "supplier": "Perbandingan supplier", "orders": "Analisis pemenuhan pesanan", "delivery": "Status & risiko pengiriman",
-                "forecast": "Prediksi permintaan", "help": "Bantuan"}
+                "forecast": "Prediksi permintaan", "minstock": "Evaluasi stok minimum", "help": "Bantuan"}
 HELP = ("Saya Supply Chain Orchestrator. Saya bisa menganalisis stok, pesanan, supplier, dan pengiriman Anda, memprediksi kebutuhan, "
         "menyusun rencana restock/pengadaan, dan menyiapkan permintaan persetujuan. Coba: \"Analisis kondisi supply chain bisnis saya minggu ini\", "
         "\"Buat rencana restock\", \"Bandingkan supplier\", atau \"Apakah stok cukup untuk pesanan yang belum selesai?\".")
+
+
+SAFETY_DAYS = 7  # cadangan di luar lead time supplier
+DEFAULT_LEAD_DAYS = 7  # dipakai bila produk belum punya data supplier
+
+
+def min_stock_proposals(st: State) -> list[dict]:
+    """Usulan batas minimum = rata-rata penjualan harian x (lead time terlama + cadangan).
+    Hanya untuk produk dengan data penjualan cukup dan selisihnya minimal 20%."""
+    forecasts = st.out.get("forecast_demand", {}).get("forecasts", [])
+    sold = {s["product_id"]: s["total_qty"] for s in st.out.get("get_sales_history", {}).get("sales", [])}
+    out = []
+    for fc in forecasts:
+        p = st.db.get(Product, fc["product_id"])
+        if not p or p.id not in sold:
+            continue
+        leads = [x for (x,) in st.db.query(SupplierProduct.lead_time_days).filter(SupplierProduct.product_id == p.id) if x is not None]
+        lead = max(leads) if leads else DEFAULT_LEAD_DAYS
+        daily = sold[p.id] / 30
+        new = math.ceil(daily * (lead + SAFETY_DAYS))
+        if abs(new - p.minimum_stock) < max(1, 0.2 * p.minimum_stock):
+            continue
+        source = f"lead time {lead} hari" if leads else f"asumsi lead time {lead} hari (belum ada data supplier)"
+        out.append({"product_id": p.id, "recommended_minimum": new,
+                    "reasoning": f"Rata-rata terjual {daily:.2f} {p.unit}/hari (30 hari, {fc['based_on_orders']} pesanan) x "
+                                 f"({source} + cadangan {SAFETY_DAYS} hari) = {new} {p.unit}. Minimum saat ini {p.minimum_stock}."})
+    return out
 
 
 def demo_run(st: State, message: str):
@@ -118,10 +150,14 @@ def demo_run(st: State, message: str):
         return HELP, intent
     tools = PLANS[intent]
     yield from st.enter("tool_selection")
-    yield {"type": "tools_selected", "tools": tools + (["create_purchase_order"] if intent in ("full", "restock", "procurement") else [])}
+    yield {"type": "tools_selected", "tools": tools + (["create_purchase_order"] if intent in ("full", "restock", "procurement") else [])
+           + (["propose_minimum_stock_update"] if intent == "minstock" else [])}
     for t in tools:
         args = {"product_ids": [x["product_id"] for x in st.out.get("get_inventory", {}).get("products", []) if x["status"] in ("Low Stock", "Out of Stock")]} if t == "compare_suppliers" else {}
         yield from st.call(t, args)
+    if intent == "minstock":
+        for prop in min_stock_proposals(st):
+            yield from st.call("propose_minimum_stock_update", prop)
     if intent in ("full", "restock", "procurement"):
         pos = (st.out.get("create_supply_chain_action_plan") or st.out.get("create_procurement_plan") or {}).get("purchase_orders", [])
         for po in pos:

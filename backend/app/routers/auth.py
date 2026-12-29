@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from ..config import settings
 from ..database import get_db
 from ..deps import APPROVER_ROLES, Ctx, current_ctx
 from ..models import Business, User
+from ..rate_limit import client_ip, login_limiter, register_limiter
 from ..schemas import LoginIn, MeOut, RegisterIn, TokenOut
 from ..security import create_token, hash_password, verify_password
 
@@ -16,7 +18,9 @@ def _me(user: User, biz: Business) -> MeOut:
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)
-def register(body: RegisterIn, db: Session = Depends(get_db)):
+def register(body: RegisterIn, request: Request, db: Session = Depends(get_db)):
+    if settings.rate_limit_enabled:
+        register_limiter.check(client_ip(request), "Terlalu banyak percobaan registrasi. Coba lagi sebentar.")
     email = body.email.lower()
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Email sudah terdaftar.")
@@ -32,7 +36,9 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenOut)
-def login(body: LoginIn, db: Session = Depends(get_db)):
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)):
+    if settings.rate_limit_enabled:
+        login_limiter.check(client_ip(request), "Terlalu banyak percobaan login. Tunggu 1 menit lalu coba lagi.")
     user = db.query(User).filter(User.email == body.email.lower()).first()
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email atau kata sandi salah.")
