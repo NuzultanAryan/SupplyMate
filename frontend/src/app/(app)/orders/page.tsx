@@ -4,7 +4,7 @@ import { AlertTriangle, Eye, Plus, Printer, Search, ShoppingCart, X } from "luci
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Badge, Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
+import { Badge, Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction, useToast } from "@/components/ui/kit";
 import { useAuth } from "@/lib/auth";
 import { InventoryList, Order, OrderList } from "@/lib/models";
 import { printOrderInvoice } from "@/lib/print-doc";
@@ -17,6 +17,7 @@ type Row = { product_id: string; quantity: string };
 
 export default function OrdersPage() {
   const { me } = useAuth();
+  const toast = useToast();
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
   const qs = new URLSearchParams(Object.entries({ status, search }).filter(([, v]) => v)).toString();
@@ -96,7 +97,7 @@ export default function OrdersPage() {
                 <Td>{["Shipped", "Completed", "Cancelled"].includes(o.status) ? <span className="text-ink-muted">-</span> : i.shortage > 0 ? <Badge tone="red">Kurang {i.shortage}</Badge> : <Badge tone="green">Cukup</Badge>}</Td></tr>))}</tbody></Table>
             {o.at_risk && <p className="flex items-center gap-2 rounded-2xl bg-warning-soft p-3 text-warning"><AlertTriangle className="h-4 w-4" />Pesanan ini berisiko terlambat: {o.stock_short ? "stok belum cukup" : "melewati estimasi penyelesaian"}.</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => printOrderInvoice(o, me?.business.business_name ?? "SUPPLYMATE")}><Printer className="h-4 w-4" />Cetak Invoice / PDF</Button>
+              <Button variant="secondary" onClick={() => { if (!printOrderInvoice(o, me?.business.business_name ?? "SUPPLYMATE")) toast.error("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi."); }}><Printer className="h-4 w-4" />Cetak Invoice / PDF</Button>
               {(o.next_statuses ?? []).map((n) => n === "Cancelled" ? <Button key={n} variant="secondary" onClick={() => setCancel(o)}>Batalkan pesanan</Button> : <Button key={n} disabled={busy} onClick={() => move(o, n)}>Ubah ke {n}</Button>)}
               {(o.next_statuses ?? []).length === 0 && <p className="text-ink-muted">Pesanan sudah final.</p>}</div></div>); })()}
       </Modal>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Badge, Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction } from "@/components/ui/kit";
+import { Badge, Confirm, Empty, ErrorBlock, GlassCard, LoadingBlock, Modal, PageHeader, SelectField, StatusBadge, Table, Td, Th, useAction, useToast } from "@/components/ui/kit";
 import { useAuth } from "@/lib/auth";
 import { InventoryList, ProcList, Procurement, Supplier } from "@/lib/models";
 import { printPurchaseOrder } from "@/lib/print-doc";
@@ -25,6 +25,7 @@ export default function ProcurementPage() {
   const { me } = useAuth();
   const role = me?.user.role ?? "staff";
   const isMgr = role !== "staff";
+  const toast = useToast();
   const [status, setStatus] = useState("");
   const { data, error, loading, reload } = useApi<ProcList>(`/api/procurements${status ? `?status=${encodeURIComponent(status)}` : ""}`);
   const sup = useApi<Supplier[]>("/api/suppliers");
@@ -95,7 +96,7 @@ export default function ProcurementPage() {
             <Table><thead><tr><Th>Produk</Th><Th>Jumlah</Th><Th>Harga</Th><Th>Subtotal</Th></tr></thead><tbody>{p.items.map((i) => <tr key={i.product_id}><Td>{i.product_name}</Td><Td>{i.quantity} {i.unit}</Td><Td>{rupiah(i.unit_price)}</Td><Td>{rupiah(i.subtotal)}</Td></tr>)}</tbody></Table>
             {p.status === "Pending Approval" && p.created_by_agent && <p className="flex items-center gap-2 rounded-2xl bg-sky-soft p-3"><Bot className="h-4 w-4 text-brand" />Pengadaan buatan AI diproses lewat <Link href="/approvals" className="font-medium text-brand">Approval Center</Link> agar ada jejak audit.</p>}
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => printPurchaseOrder(p, me?.business.business_name ?? "SUPPLYMATE")}><Printer className="h-4 w-4" />Cetak / PDF PO</Button>
+              <Button variant="secondary" onClick={() => { if (!printPurchaseOrder(p, me?.business.business_name ?? "SUPPLYMATE")) toast.error("Jendela cetak diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi."); }}><Printer className="h-4 w-4" />Cetak / PDF PO</Button>
               {p.status === "Draft" && isMgr && <><Button variant="secondary" onClick={() => setToDelete(p)}>Hapus draft</Button>
                 <Button variant="secondary" onClick={() => setForm({ id: p.id, supplier: String(p.supplier_id), rows: p.items.map((i) => ({ product_id: String(i.product_id), quantity: String(i.quantity), price: String(i.unit_price) })) })}>Edit</Button>
                 <Button disabled={busy} onClick={() => step(p, "submit", "Diajukan untuk persetujuan.")}>Ajukan persetujuan</Button></>}
