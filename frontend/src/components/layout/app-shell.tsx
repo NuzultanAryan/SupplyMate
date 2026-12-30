@@ -34,6 +34,7 @@ import { useAuth } from "@/lib/auth";
 import { InventoryList, OrderList, Supplier } from "@/lib/models";
 import { Summary } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useAdaptiveVisualQuality } from "@/hooks/use-adaptive-visual-quality";
 import { Brand } from "./brand";
 
 export const NAV_ITEMS = [
@@ -63,6 +64,7 @@ const SIDEBAR_STORAGE_KEY = "supplymate.sidebar_collapsed";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { me, loading, logout } = useAuth();
+  const visualQuality = useAdaptiveVisualQuality();
   const router = useRouter();
   const path = usePathname();
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -290,7 +292,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         id="primary-sidebar"
         aria-label="Navigasi utama"
         className={cn(
-          "sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line/70 bg-white/95 shadow-[6px_0_30px_-24px_rgba(23,37,84,0.2)] backdrop-blur-md lg:flex",
+          "sticky top-0 z-30 hidden h-screen shrink-0 flex-col border-r border-line/70 bg-white/95 shadow-[6px_0_30px_-24px_rgba(23,37,84,0.2)] lg:flex",
+          visualQuality === "full" && "backdrop-blur-md",
           collapsed ? "w-20" : "w-[248px]",
         )}
       >
@@ -355,8 +358,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     {active && (
                       <motion.span
-                        layoutId="sidebar-active-pill"
-                        transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                        layoutId={visualQuality === "full" ? "sidebar-active-pill" : undefined}
+                        transition={
+                          visualQuality === "full"
+                            ? { type: "spring", stiffness: 420, damping: 34 }
+                            : { duration: 0.12, ease: "easeOut" }
+                        }
                         className="absolute inset-0 -z-10 rounded-xl bg-brand shadow-sm"
                       />
                     )}
@@ -437,7 +444,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Kolom kanan: Top Header + Demo Banner + Konten Utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-line/60 bg-white/80 backdrop-blur-md">
+        <header
+          className={cn(
+            "sticky top-0 z-20 border-b border-line/60 bg-white/80",
+            visualQuality === "full" && "backdrop-blur-md",
+          )}
+        >
           <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:px-6 lg:px-8">
             {/* Kontrol mobile/tablet */}
             <div className="flex items-center gap-2.5 lg:hidden">
@@ -681,7 +693,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.16, ease: "easeOut" }}
+                transition={{ duration: visualQuality === "full" ? 0.16 : 0.1, ease: "easeOut" }}
                 aria-label="Menu mobile"
                 className="overflow-hidden border-t border-line/70 bg-white/95 lg:hidden"
               >
@@ -774,7 +786,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               role="dialog"
               aria-modal="true"
               aria-label="Navigasi cepat"
-              className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-white bg-white/95 shadow-2xl backdrop-blur-xl"
+              className={cn(
+                "relative w-full max-w-lg overflow-hidden rounded-2xl border border-white bg-white/95 shadow-2xl",
+                visualQuality === "full" && "backdrop-blur-xl",
+              )}
             >
               <div className="flex items-center gap-2.5 border-b border-line/80 px-4 py-3">
                 <Search className="h-4 w-4 shrink-0 text-ink-muted" />

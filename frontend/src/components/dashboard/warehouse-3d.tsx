@@ -3,8 +3,10 @@ import { ContactShadows, Html, Line, OrbitControls, RoundedBox } from "@react-th
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { useAdaptiveVisualQualityState, type VisualQuality } from "@/hooks/use-adaptive-visual-quality";
 import { MOVING, Pt, ROUTES, walk } from "@/lib/tracking";
 import { TrackedShipment } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 // Konversi koordinat tracking (x, y) ke ruang 3D (X, Y=tinggi, Z)
 const to3D = (x: number, y: number, elev = 0): [number, number, number] => [x - 5.2, elev, y + 1.0];
@@ -187,12 +189,14 @@ function Truck3D({
   hot,
   delayed,
   reduceMotion,
+  quality,
 }: {
   pos: Pt;
   dir: Pt;
   hot: boolean;
   delayed?: boolean;
   reduceMotion: boolean;
+  quality: VisualQuality;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
@@ -213,20 +217,15 @@ function Truck3D({
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         groupRef.current.rotation.y += diff * Math.min(1, delta * 10);
-        groupRef.current.position.y = Math.sin(state.clock.elapsedTime * 8) * (hot ? 0.015 : 0);
+        groupRef.current.position.y =
+          quality === "full" ? Math.sin(state.clock.elapsedTime * 8) * (hot ? 0.015 : 0) : 0;
       }
     }
-    if (pulseRef.current) {
-      if (reduceMotion) {
-        pulseRef.current.scale.set(1, 1, 1);
-        const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
-        mat.opacity = 0.3;
-      } else {
-        const s = 1 + ((state.clock.elapsedTime * 1.4) % 1) * 0.9;
-        pulseRef.current.scale.set(s, s, 1);
-        const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
-        mat.opacity = 0.45 * (1 - ((state.clock.elapsedTime * 1.4) % 1));
-      }
+    if (pulseRef.current && !reduceMotion && quality === "full") {
+      const s = 1 + ((state.clock.elapsedTime * 1.4) % 1) * 0.9;
+      pulseRef.current.scale.set(s, s, 1);
+      const mat = pulseRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.45 * (1 - ((state.clock.elapsedTime * 1.4) % 1));
     }
   });
 
@@ -235,7 +234,7 @@ function Truck3D({
 
   return (
     <group ref={groupRef} position={[tx, 0, tz]} rotation={[0, targetRot, 0]} scale={hot ? 1 : 0.85}>
-      {hot && (
+      {hot && quality === "full" && !reduceMotion && (
         <mesh ref={pulseRef} position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.75, 0.95, 28]} />
           <meshBasicMaterial color={delayed ? "#F97316" : "#2563EB"} transparent opacity={0.4} />
@@ -303,6 +302,10 @@ export default function Warehouse3D({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
+  const { quality, resolved: qualityResolved } = useAdaptiveVisualQualityState();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [inViewport, setInViewport] = useState(true);
+  const [tabActive, setTabActive] = useState(true);
   const sel = shipments.find((s) => s.id === selectedId) ?? shipments[0] ?? null;
   const route = sel ? ROUTES[sel.route_key] ?? ROUTES[0] : null;
   const pct = sel ? progress[sel.id] ?? sel.progress : 0;
@@ -318,14 +321,39 @@ export default function Warehouse3D({
   const readyPos = route ? to3D(route[0][0], route[0][1], 1.6) : null;
   const prepPos = to3D(1.6, 2.2, 1.8);
 
+  useEffect(() => {
+    const updateVisibility = () => setTabActive(document.visibilityState === "visible");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => setInViewport(entry.isIntersecting), {
+            rootMargin: "80px",
+          });
+    if (observer && containerRef.current) observer.observe(containerRef.current);
+
+    return () => {
+      document.removeEventListener("visibilitychange", updateVisibility);
+      observer?.disconnect();
+    };
+  }, []);
+
   return (
-    <div className="relative h-full w-full">
-      <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        camera={{ position: [12.5, 11.5, 13.5], fov: 33, near: 0.1, far: 100 }}
-        gl={{ antialias: true, powerPreference: "high-performance" }}
-      >
+    <div ref={containerRef} className="relative h-full w-full">
+      {qualityResolved && (
+        <Canvas
+          key={quality}
+          shadows={quality === "full"}
+          dpr={quality === "full" ? [1, 1.75] : quality === "balanced" ? [1, 1.25] : [1, 1]}
+          frameloop={inViewport && tabActive ? "always" : "never"}
+          camera={{ position: [12.5, 11.5, 13.5], fov: 33, near: 0.1, far: 100 }}
+          gl={{
+            antialias: quality === "full",
+            powerPreference: quality === "full" ? "high-performance" : "default",
+          }}
+        >
         <color attach="background" args={["#EEF4FF"]} />
         <fog attach="fog" args={["#EEF4FF", 24, 42]} />
 
@@ -335,7 +363,7 @@ export default function Warehouse3D({
         <directionalLight
           position={[12, 18, 10]}
           intensity={1.35}
-          castShadow
+          castShadow={quality === "full"}
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
           shadow-camera-near={1}
@@ -353,7 +381,9 @@ export default function Warehouse3D({
           <meshStandardMaterial color="#E6EEFC" roughness={0.95} />
         </mesh>
 
-        <ContactShadows position={[0, 0.01, 0]} opacity={0.28} scale={24} blur={2.2} far={6} />
+        {quality === "full" && (
+          <ContactShadows position={[0, 0.01, 0]} opacity={0.28} scale={24} blur={2.2} far={6} />
+        )}
 
         <RoadNetwork />
         <WarehouseBuilding />
@@ -363,8 +393,8 @@ export default function Warehouse3D({
         <StylizedTree pos={[-2.4, 4.8]} scale={1.05} />
         <StylizedTree pos={[-2.6, -2.5]} scale={0.9} />
         <StylizedTree pos={[6.2, 6.2]} scale={1.1} />
-        <StylizedTree pos={[12.8, -3.2]} scale={0.95} />
-        <StylizedTree pos={[7.2, -7.8]} scale={0.85} />
+        {quality !== "lightweight" && <StylizedTree pos={[12.8, -3.2]} scale={0.95} />}
+        {quality === "full" && <StylizedTree pos={[7.2, -7.8]} scale={0.85} />}
 
         {/* Jalur rute 3D */}
         {donePts.length >= 2 && (
@@ -394,11 +424,29 @@ export default function Warehouse3D({
         {otherMoving.map((s) => {
           const r = ROUTES[s.route_key] ?? ROUTES[0];
           const k = walk(r, progress[s.id] ?? s.progress);
-          return <Truck3D key={s.id} pos={k.pos} dir={k.dir} hot={false} reduceMotion={reduceMotion} />;
+          return (
+            <Truck3D
+              key={s.id}
+              pos={k.pos}
+              dir={k.dir}
+              hot={false}
+              reduceMotion={reduceMotion}
+              quality={quality}
+            />
+          );
         })}
 
         {/* Truk utama yang dipilih */}
-        {w && sel && !isPreparing && <Truck3D pos={w.pos} dir={w.dir} hot delayed={isDelayed} reduceMotion={reduceMotion} />}
+        {w && sel && !isPreparing && (
+          <Truck3D
+            pos={w.pos}
+            dir={w.dir}
+            hot
+            delayed={isDelayed}
+            reduceMotion={reduceMotion}
+            quality={quality}
+          />
+        )}
 
         <OrbitControls
           enablePan={false}
@@ -409,9 +457,15 @@ export default function Warehouse3D({
           enableDamping={!reduceMotion}
           dampingFactor={0.07}
         />
-      </Canvas>
+        </Canvas>
+      )}
 
-      <div className="pointer-events-none absolute bottom-2.5 left-3 rounded-full border border-white/80 bg-white/85 px-2.5 py-1 text-[10.5px] font-medium text-ink-muted shadow-sm backdrop-blur-sm">
+      <div
+        className={cn(
+          "pointer-events-none absolute bottom-2.5 left-3 rounded-full border border-white/80 bg-white/85 px-2.5 py-1 text-[10.5px] font-medium text-ink-muted shadow-sm",
+          quality === "full" && "backdrop-blur-sm",
+        )}
+      >
         3D Interaktif · Geser untuk putar · Scroll untuk zoom
       </div>
     </div>

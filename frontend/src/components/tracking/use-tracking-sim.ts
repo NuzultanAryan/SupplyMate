@@ -13,9 +13,17 @@ export function useTrackingSim(shipments: TrackedShipment[]) {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState<Record<number, number>>({});
+  const [tabActive, setTabActive] = useState(true);
   const sig = useRef<Record<number, string>>({});
   const list = useRef(shipments);
   list.current = shipments;
+
+  useEffect(() => {
+    const update = () => setTabActive(document.visibilityState === "visible");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
 
   useEffect(() => { // gabungkan data server tanpa mereset simulasi yang sedang berjalan
     setProgress((prev) => {
@@ -35,7 +43,7 @@ export function useTrackingSim(shipments: TrackedShipment[]) {
   }, [shipments.length, reduce]);
 
   useEffect(() => {
-    if (!playing || selectedId == null) return;
+    if (!playing || !tabActive || selectedId == null) return;
     let last = performance.now(), raf = 0;
     const tick = (t: number) => {
       const elapsed = t - last;
@@ -54,7 +62,7 @@ export function useTrackingSim(shipments: TrackedShipment[]) {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, selectedId]);
+  }, [playing, selectedId, tabActive]);
 
   const selected = shipments.find((s) => s.id === selectedId) ?? null;
   const sel = selected ? progress[selected.id] ?? selected.progress : 0;
